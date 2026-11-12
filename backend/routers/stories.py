@@ -10,6 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db, get_system_db
 from core.security import get_current_user, get_current_user_optional, require_editor
+from core.story_copy import insert_slide, insert_markers, relink_markers, remap_layer_refs
+from fastapi.encoders import jsonable_encoder
 
 router = APIRouter()
 
@@ -157,51 +159,69 @@ async def import_story(user: dict = Depends(require_editor), db: AsyncSession = 
     if "talkingmaps_version" not in data:
         raise HTTPException(400, "Non è un export TalkingMaps valido")
 
-    story_data = data.get("story", {})
-    # Create story
-    slug = (story_data.get("title", "imported") or "imported").lower().replace(" ", "-")[:50] + "-" + uuid.uuid4().hex[:6]
+    story_data = data.get("story") or {}
+    if not isinstance(story_data, dict) or not isinstance(data.get("slides", []), list):
+        raise HTTPException(400, "Non è un export TalkingMaps valido")
+    # "or", not a .get() default: an export can carry an explicit null title, and
+    # the column does not accept one
+    title = str(story_data.get("title") or "Storia importata")[:500]
+    slug = slugify(title)[:50] + "-" + uuid.uuid4().hex[:6]
     result = await db.execute(text(
-        "INSERT INTO stories (slug, title, description, author_id, status, visibility, theme, settings) "
-        "VALUES (:slug, :title, :desc, :uid, 'draft', 'private', CAST(:theme AS jsonb), CAST(:settings AS jsonb)) RETURNING id"
+        "INSERT INTO stories (slug, title, description, cover_image, author_id, status, visibility, theme, settings) "
+        "VALUES (:slug, :title, :desc, :cover, :uid, 'draft', 'private', CAST(:theme AS jsonb), CAST(:settings AS jsonb)) RETURNING id"
     ), {
-        "slug": slug, "title": story_data.get("title", "Imported story"),
-        "desc": story_data.get("description", ""), "uid": user["id"],
-        "theme": json_module.dumps(story_data.get("theme", {})),
-        "settings": json_module.dumps(story_data.get("settings", {})),
+        "slug": slug, "title": title,
+        "desc": story_data.get("description") or "", "cover": story_data.get("cover_image") or None,
+        "uid": user["id"],
+        "theme": json_module.dumps(story_data.get("theme") or {}),
+        "settings": json_module.dumps(story_data.get("settings") or {}),
     })
     story_id = result.fetchone()[0]
 
-    # Create slides
-    for idx, slide_data in enumerate(data.get("slides", [])):
-        markers = slide_data.pop("markers", [])
-        slide_result = await db.execute(text(
-            "INSERT INTO slides (story_id, title, narrative, position, visible, layout, map_center, map_zoom, "
-            "map_bearing, map_pitch, map_animation, layer_visibility, background_media, background_opacity, style_overrides) "
-            "VALUES (:sid, :title, :narrative, :pos, :vis, :layout, CAST(:center AS jsonb), :zoom, :bearing, :pitch, "
-            ":anim, CAST(:lv AS jsonb), :bg, :opacity, CAST(:style AS jsonb)) RETURNING id"
+    # Layers first: the slides refer to them by id, and the ids are new here.
+    # They used to be skipped altogether, so an imported story had no layers.
+    layer_ids: dict[str, int] = {}
+    for position, layer in enumerate(data.get("layers") or []):
+        if not isinstance(layer, dict) or not layer.get("layer_type"):
+            continue
+        created = await db.execute(text(
+            """INSERT INTO layers (name, description, layer_type, source_config, style_config, owner_id, public)
+               VALUES (:name, :desc, :lt, CAST(:src AS jsonb), CAST(:style AS jsonb), :owner, FALSE)
+               RETURNING id"""
         ), {
-            "sid": story_id, "title": slide_data.get("title", ""),
-            "narrative": slide_data.get("narrative", ""), "pos": idx,
-            "vis": slide_data.get("visible", True), "layout": slide_data.get("layout", "side-left"),
-            "center": json_module.dumps(slide_data.get("map_center")) if slide_data.get("map_center") else None,
-            "zoom": slide_data.get("map_zoom"), "bearing": slide_data.get("map_bearing", 0),
-            "pitch": slide_data.get("map_pitch", 0), "anim": slide_data.get("map_animation", "flyTo"),
-            "lv": json_module.dumps(slide_data.get("layer_visibility", {})),
-            "bg": slide_data.get("background_media", ""), "opacity": slide_data.get("background_opacity", 1),
-            "style": json_module.dumps(slide_data.get("style_overrides", {})),
+            "name": str(layer.get("name") or "Layer importato")[:255],
+            "desc": layer.get("description") or "",
+            "lt": layer["layer_type"],
+            "src": json_module.dumps(layer.get("source_config") or {}),
+            "style": json_module.dumps(layer.get("style_config") or {}),
+            "owner": user["id"],
         })
-        slide_id = slide_result.fetchone()[0]
+        new_layer_id = created.fetchone()[0]
+        if layer.get("layer_id") is not None:
+            layer_ids[str(layer["layer_id"])] = new_layer_id
+        await db.execute(text(
+            """INSERT INTO story_layers (story_id, layer_id, position, visible, opacity, custom_style)
+               VALUES (:sid, :lid, :pos, :vis, :opa, CAST(:cs AS jsonb))"""
+        ), {
+            "sid": story_id, "lid": new_layer_id,
+            "pos": layer.get("position", position),
+            "vis": layer.get("visible") is not False,
+            "opa": layer.get("opacity") if layer.get("opacity") is not None else 1.0,
+            "cs": json_module.dumps(layer.get("custom_style") or {}),
+        })
 
-        # Create markers
-        for m in markers:
-            await db.execute(text(
-                "INSERT INTO markers (slide_id, geom, title, popup_content, icon, color) "
-                "VALUES (:sid, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), :title, :content, :icon, :color)"
-            ), {
-                "sid": slide_id, "lng": m.get("lng", 0), "lat": m.get("lat", 0),
-                "title": m.get("title", ""), "content": m.get("popup_content", ""),
-                "icon": m.get("icon", "marker"), "color": m.get("color", "#e74c3c"),
-            })
+    marker_ids: dict = {}
+    for idx, slide_data in enumerate(data.get("slides") or []):
+        if not isinstance(slide_data, dict):
+            continue
+        slide_data = dict(slide_data)
+        slide_data["layer_visibility"] = remap_layer_refs(slide_data.get("layer_visibility") or {}, layer_ids)
+        slide_data["map_config"] = remap_layer_refs(slide_data.get("map_config") or {}, layer_ids)
+        # A basemap id belongs to the installation the export came from
+        slide_data["basemap_id"] = None
+        slide_id = await insert_slide(db, story_id, slide_data, position=idx)
+        marker_ids.update(await insert_markers(db, slide_id, slide_data.get("markers") or []))
+    await relink_markers(db, story_id, marker_ids)
 
     await db.commit()
     return {"id": story_id, "detail": "Storia importata con successo"}
@@ -438,27 +458,16 @@ async def duplicate_story(story_id: int, user: dict = Depends(require_editor), d
     })
     new_id = new_story.fetchone()[0]
 
-    # Duplicate slides
+    # Duplicate slides, with their markers
     slides = await db.execute(text("SELECT * FROM slides WHERE story_id = :sid ORDER BY position"), {"sid": story_id})
+    marker_ids: dict = {}
     for slide in slides.mappings().all():
-        await db.execute(text(
-            """INSERT INTO slides (story_id, title, narrative, position, visible, layout,
-                map_center, map_zoom, map_bearing, map_pitch, map_bounds, map_animation,
-                layer_visibility, background_media, background_opacity, style_overrides)
-               VALUES (:sid, :title, :narrative, :pos, :vis, :layout,
-                CAST(:center AS jsonb), :zoom, :bearing, :pitch, CAST(:bounds AS jsonb), :anim,
-                CAST(:lv AS jsonb), :bg, :bgo, CAST(:so AS jsonb))"""
-        ), {
-            "sid": new_id, "title": slide["title"], "narrative": slide["narrative"],
-            "pos": slide["position"], "vis": slide["visible"], "layout": slide["layout"],
-            "center": json.dumps(slide["map_center"]) if slide["map_center"] else None,
-            "zoom": slide["map_zoom"], "bearing": slide["map_bearing"], "pitch": slide["map_pitch"],
-            "bounds": json.dumps(slide["map_bounds"]) if slide["map_bounds"] else None,
-            "anim": slide["map_animation"],
-            "lv": json.dumps(slide["layer_visibility"] or {}),
-            "bg": slide["background_media"], "bgo": slide["background_opacity"],
-            "so": json.dumps(slide["style_overrides"] or {}),
-        })
+        new_slide_id = await insert_slide(db, new_id, dict(slide))
+        markers = await db.execute(text(
+            "SELECT id, title, popup_content, icon, color, ST_X(geom) AS lng, ST_Y(geom) AS lat FROM markers WHERE slide_id = :sid ORDER BY id"
+        ), {"sid": slide["id"]})
+        marker_ids.update(await insert_markers(db, new_slide_id, [dict(m) for m in markers.mappings().all()]))
+    await relink_markers(db, new_id, marker_ids)
 
     # Duplicate story_layers
     layers = await db.execute(text("SELECT * FROM story_layers WHERE story_id = :sid"), {"sid": story_id})
@@ -588,7 +597,11 @@ async def get_story_analytics(story_id: int, user: dict = Depends(get_current_us
 @router.get("/{story_id}/export")
 async def export_story(story_id: int, user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Export story with all slides, markers and layer configs as JSON."""
-    story_result = await db.execute(text("SELECT * FROM stories WHERE id = :id AND author_id = :uid"), {"id": story_id, "uid": user["id"]})
+    # Anyone who can open the story in the editor can export it: its author, an
+    # admin, a collaborator. Checking author_id alone turned the last two away.
+    if not await _check_story_access(db, None, story_id, user, require_role="viewer"):
+        raise HTTPException(404, "Storia non trovata")
+    story_result = await db.execute(text("SELECT * FROM stories WHERE id = :id"), {"id": story_id})
     story = story_result.mappings().first()
     if not story:
         raise HTTPException(404, "Storia non trovata")
@@ -598,7 +611,7 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
 
     for slide in slides:
         markers_result = await db.execute(text(
-            "SELECT title, popup_content, icon, color, ST_X(geom) as lng, ST_Y(geom) as lat FROM markers WHERE slide_id = :sid"
+            "SELECT id, title, popup_content, icon, color, ST_X(geom) as lng, ST_Y(geom) as lat FROM markers WHERE slide_id = :sid ORDER BY id"
         ), {"sid": slide["id"]})
         slide["markers"] = [dict(m) for m in markers_result.mappings().all()]
         # Remove DB internal fields
@@ -606,7 +619,8 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
             slide.pop(key, None)
 
     layers_result = await db.execute(text(
-        "SELECT l.name, l.layer_type, l.source_config, l.style_config, sl.position, sl.visible, sl.opacity "
+        "SELECT l.id AS layer_id, l.name, l.description, l.layer_type, l.source_config, l.style_config, "
+        "sl.position, sl.visible, sl.opacity, sl.custom_style "
         "FROM story_layers sl JOIN layers l ON l.id = sl.layer_id WHERE sl.story_id = :sid ORDER BY sl.position"
     ), {"sid": story_id})
     layers = [dict(l) for l in layers_result.mappings().all()]
@@ -617,6 +631,7 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
         "story": {
             "title": story["title"],
             "description": story["description"],
+            "cover_image": story["cover_image"],
             "theme": story["theme"],
             "settings": story["settings"],
             "status": story["status"],
@@ -626,7 +641,9 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
         "layers": layers,
     }
 
-    return JSONResponse(content=export, headers={
+    # Through the encoder: the slides carry NUMERIC columns, which arrive as Decimal,
+    # and JSONResponse cannot serialise those. Every story with a slide failed here.
+    return JSONResponse(content=jsonable_encoder(export), headers={
         "Content-Disposition": f'attachment; filename="talkingmaps-{story["slug"] or story_id}.json"'
     })
 
@@ -640,9 +657,8 @@ async def create_version(story_id: int, body: dict, user: dict = Depends(require
     last = await db.execute(text("SELECT MAX(version_number) FROM story_versions WHERE story_id = :sid"), {"sid": story_id})
     next_version = (last.scalar() or 0) + 1
 
-    # Verify ownership
-    story = await db.execute(text("SELECT * FROM stories WHERE id = :sid AND author_id = :uid"), {"sid": story_id, "uid": user["id"]})
-    if not story.fetchone():
+    # Whoever may edit the story may snapshot it — the same rule restore uses
+    if not await _check_story_access(db, None, story_id, user, require_role="editor"):
         raise HTTPException(404, "Storia non trovata")
 
     slides = await db.execute(text("SELECT * FROM slides WHERE story_id = :sid ORDER BY position"), {"sid": story_id})
@@ -650,7 +666,7 @@ async def create_version(story_id: int, body: dict, user: dict = Depends(require
 
     for s in slides_data:
         markers = await db.execute(text(
-            "SELECT title, popup_content, icon, color, ST_X(geom) as lng, ST_Y(geom) as lat FROM markers WHERE slide_id = :sid"
+            "SELECT id, title, popup_content, icon, color, ST_X(geom) as lng, ST_Y(geom) as lat FROM markers WHERE slide_id = :sid ORDER BY id"
         ), {"sid": s["id"]})
         s["markers"] = [dict(m) for m in markers.mappings().all()]
 
@@ -689,37 +705,13 @@ async def restore_version(story_id: int, version_id: int, user: dict = Depends(r
     await db.execute(text("DELETE FROM slides WHERE story_id = :sid"), {"sid": story_id})
 
     # Recreate slides from snapshot
+    marker_ids: dict = {}
     for s in snapshot.get("slides", []):
-        markers = s.pop("markers", [])
-        s.pop("id", None)
-        s.pop("created_at", None)
-        s.pop("updated_at", None)
+        slide_id = await insert_slide(db, story_id, s)
+        marker_ids.update(await insert_markers(db, slide_id, s.get("markers") or []))
+    await relink_markers(db, story_id, marker_ids)
 
-        result = await db.execute(text(
-            "INSERT INTO slides (story_id, title, narrative, position, visible, layout, map_center, map_zoom, "
-            "map_bearing, map_pitch, map_animation, layer_visibility, background_media, background_opacity, style_overrides) "
-            "VALUES (:sid, :title, :narrative, :pos, :vis, :layout, CAST(:center AS jsonb), :zoom, :bearing, :pitch, "
-            ":anim, CAST(:lv AS jsonb), :bg, :opacity, CAST(:style AS jsonb)) RETURNING id"
-        ), {
-            "sid": story_id, "title": s.get("title", ""), "narrative": s.get("narrative", ""),
-            "pos": s.get("position", 0), "vis": s.get("visible", True), "layout": s.get("layout", "side-left"),
-            "center": json.dumps(s["map_center"]) if s.get("map_center") else None,
-            "zoom": s.get("map_zoom"), "bearing": s.get("map_bearing", 0), "pitch": s.get("map_pitch", 0),
-            "anim": s.get("map_animation", "flyTo"),
-            "lv": json.dumps(s.get("layer_visibility", {})),
-            "bg": s.get("background_media", ""), "opacity": s.get("background_opacity", 1),
-            "style": json.dumps(s.get("style_overrides", {})),
-        })
-        slide_id = result.fetchone()[0]
-
-        for m in markers:
-            await db.execute(text(
-                "INSERT INTO markers (slide_id, geom, title, popup_content, icon, color) "
-                "VALUES (:sid, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), :title, :content, :icon, :color)"
-            ), {"sid": slide_id, "lng": m.get("lng", 0), "lat": m.get("lat", 0),
-                "title": m.get("title", ""), "content": m.get("popup_content", ""),
-                "icon": m.get("icon", "marker"), "color": m.get("color", "#e74c3c")})
-
+    await db.execute(text("UPDATE stories SET updated_at = NOW() WHERE id = :sid"), {"sid": story_id})
     await db.commit()
     return {"detail": "Versione ripristinata"}
 
@@ -729,7 +721,10 @@ async def restore_version(story_id: int, version_id: int, user: dict = Depends(r
 @router.post("/{story_id}/save-as-template")
 async def save_as_template(story_id: int, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
     """Save current story as a reusable template."""
-    await db.execute(text("UPDATE stories SET settings = jsonb_set(COALESCE(settings, '{}'), '{is_template}', 'true') WHERE id = :id AND author_id = :uid"), {"id": story_id, "uid": user["id"]})
+    # It answered "saved" to anyone, and changed nothing unless they were the author
+    if not await _check_story_access(db, None, story_id, user, require_role="editor"):
+        raise HTTPException(404, "Storia non trovata")
+    await db.execute(text("UPDATE stories SET settings = jsonb_set(COALESCE(settings, '{}'), '{is_template}', 'true') WHERE id = :id"), {"id": story_id})
     await db.commit()
     return {"detail": "Salvata come template"}
 
@@ -806,9 +801,18 @@ async def add_collaborator(
     if req.role not in ("editor", "viewer"):
         raise HTTPException(status_code=400, detail="Ruolo non valido (editor o viewer)")
     # Verify user exists
-    target = await system_db.execute(text("SELECT id, username FROM users WHERE id = :id AND active = TRUE"), {"id": req.user_id})
-    if not target.fetchone():
+    target = await system_db.execute(text("SELECT id, username, role FROM users WHERE id = :id AND active = TRUE"), {"id": req.user_id})
+    target_row = target.fetchone()
+    if not target_row:
         raise HTTPException(status_code=404, detail="Utente non trovato")
+    # Every write endpoint also asks for the account-level editor role, so a
+    # reader-only account made "editor" of a story was shown as one and then
+    # refused on its first save. Say so here instead.
+    if req.role == "editor" and target_row[2] not in ("admin", "editor"):
+        raise HTTPException(
+            status_code=400,
+            detail="Questo utente ha un account di sola lettura: può essere aggiunto come lettore, oppure un amministratore deve prima renderlo editor",
+        )
     # Check not adding self
     owner_r = await db.execute(text("SELECT author_id FROM stories WHERE id = :id"), {"id": story_id})
     owner = owner_r.fetchone()

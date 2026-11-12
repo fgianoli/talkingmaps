@@ -1,6 +1,7 @@
 {
   "talkingmaps_version": "2.0",
   "demo_slug": "demo-mappa-nel-testo",
+  "demo_version": 2,
   "story": {
     "title": "La mappa dentro il testo",
     "description": "Parole cliccabili che muovono la mappa e mini-mappe inserite nel paragrafo. Mostra hotspot e express map.",
@@ -47,7 +48,7 @@
           "lat": 41.8925,
           "title": "Foro Romano",
           "popup_content": "<p>Il centro politico della città antica.</p>",
-          "icon": "bi-bank|md|pin",
+          "icon": "bank|medium|circle",
           "color": "#8c6d1f"
         },
         {
@@ -55,8 +56,8 @@
           "lng": 12.4922,
           "lat": 41.8902,
           "title": "Colosseo",
-          "popup_content": "<p>Anfiteatro Flavio, inaugurato nel 80 d.C.</p>",
-          "icon": "bi-circle|md|pin",
+          "popup_content": "<p>Anfiteatro Flavio, inaugurato nell'80 d.C.</p>",
+          "icon": "circle|medium|circle",
           "color": "#c1440e"
         },
         {
@@ -65,7 +66,7 @@
           "lat": 41.8986,
           "title": "Pantheon",
           "popup_content": "<p>La cupola in calcestruzzo non armata più grande del mondo.</p>",
-          "icon": "bi-record-circle|md|pin",
+          "icon": "record-circle|medium|circle",
           "color": "#1f6f8c"
         }
       ]

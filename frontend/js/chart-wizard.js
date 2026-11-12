@@ -353,7 +353,11 @@ const ChartWizard = {
 
         const chartType = document.querySelector('.cwiz-type-btn.active')?.dataset.type || 'bar';
         const labelIdx = parseInt(document.getElementById('cwiz-label-col')?.value || '0');
-        const dataIdxs = Array.from(document.querySelectorAll('.cwiz-data-check:checked')).map(cb => parseInt(cb.value));
+        // The column chosen for the labels is not also a series: ticked as one, it
+        // became a row of zeros in the chart (its text does not parse as numbers).
+        const dataIdxs = Array.from(document.querySelectorAll('.cwiz-data-check:checked'))
+            .map(cb => parseInt(cb.value))
+            .filter(idx => idx !== labelIdx);
 
         if (dataIdxs.length === 0) return null;
 

@@ -149,7 +149,7 @@ const Dashboard = {
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._duplicateStory(${s.id});return false"><i class="bi bi-copy me-2"></i>${t('action.duplicate')}</a></li>` : ''}
                                     ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._shareStory('${s.share_token}');return false"><i class="bi bi-share me-2"></i>${t('action.share')}</a></li>` : ''}
-                                    ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._publishStory(${s.id}, '${s.status}');return false">
+                                    ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._publishStory(${s.id}, '${s.status}', '${App.escHtml(s.visibility || 'private')}');return false">
                                         <i class="bi bi-${s.status === 'published' ? 'archive' : 'send'} me-2"></i>
                                         ${s.status === 'published' ? t('action.archive') : t('action.publish')}
                                     </a></li>` : ''}
@@ -193,11 +193,33 @@ const Dashboard = {
         } catch (err) { App.toast(err.message, 'danger'); }
     },
 
-    async _publishStory(id, currentStatus) {
+    async _publishStory(id, currentStatus, currentVisibility) {
+        const t = I18n.t.bind(I18n);
         const newStatus = currentStatus === 'published' ? 'archived' : 'published';
-        const newVis = newStatus === 'published' ? 'public' : 'private';
+        const update = { status: newStatus };
+        if (newStatus === 'published') {
+            // Publishing asks who may see the story, starting from what its
+            // author chose when creating it. It used to force "public", which
+            // listed on the home page a story meant only for people with the link.
+            const start = currentVisibility === 'unlisted' ? 'unlisted' : 'public';
+            const chosen = await App.modal({
+                title: t('story.publish_title'),
+                body: `
+                    <p style="font-size:13px;color:var(--tm-text-muted)">${t('story.publish_how')}</p>
+                    <select class="form-select" id="modal-publish-visibility">
+                        <option value="public" ${start === 'public' ? 'selected' : ''}>${t('story.visibility_public')} — ${t('story.publish_public_hint')}</option>
+                        <option value="unlisted" ${start === 'unlisted' ? 'selected' : ''}>${t('story.visibility_unlisted')} — ${t('story.publish_unlisted_hint')}</option>
+                    </select>`,
+                confirmText: t('action.publish'),
+                onConfirm: () => document.getElementById('modal-publish-visibility')?.value || start,
+            });
+            if (!chosen) return;
+            update.visibility = chosen;
+        }
+        // Archiving leaves the visibility alone: an archived story is not readable
+        // by the public whatever it says, and publishing it again keeps the choice.
         try {
-            await Api.updateStory(id, { status: newStatus, visibility: newVis });
+            await Api.updateStory(id, update);
             App.toast(newStatus === 'published' ? I18n.t('story.published') : I18n.t('story.archived'), 'success');
             this.load();
         } catch (err) { App.toast(err.message, 'danger'); }
@@ -369,6 +391,8 @@ const Dashboard = {
                                 <td>
                                     <button class="btn btn-sm btn-outline-light" onclick="Dashboard._toggleUserActive(${u.id})"><i class="bi bi-${u.active ? 'pause' : 'play'}"></i></button>
                                     <button class="btn btn-sm btn-outline-light" onclick="Dashboard._resetUserPw(${u.id})"><i class="bi bi-key"></i></button>
+                                    <button class="btn btn-sm btn-outline-light" onclick="Dashboard._setUserQuota(${u.id}, ${u.storage_limit_mb ? Number(u.storage_limit_mb) : 'null'})"
+                                            title="${t('users.quota_title')}: ${Math.round(Number(u.storage_used_mb) || 0)} / ${Math.round(Number(u.storage_limit_effective_mb) || 0)} MB${u.storage_limit_mb ? '' : ' (' + t('users.quota_default') + ')'}"><i class="bi bi-hdd"></i></button>
                                 </td>
                             </tr>
                         `).join('')}
@@ -417,6 +441,23 @@ const Dashboard = {
     async _toggleUserActive(id) {
         try { await Api.toggleUser(id); this.loadUsers(); }
         catch (err) { App.toast(err.message, 'danger'); }
+    },
+
+    async _setUserQuota(id, current) {
+        const t = I18n.t.bind(I18n);
+        const answer = await App.prompt(t('users.quota_prompt'), current ? String(current) : '', { title: t('users.quota_title') });
+        if (answer === null || answer === undefined) return;
+        const trimmed = String(answer).trim();
+        const limit = trimmed === '' ? null : Number(trimmed.replace(',', '.'));
+        if (limit !== null && (!isFinite(limit) || limit <= 0)) {
+            App.toast(t('users.quota_invalid'), 'warning');
+            return;
+        }
+        try {
+            await Api.setStorageLimit(id, limit);
+            App.toast(t('users.quota_saved'), 'success');
+            this.loadUsers();
+        } catch (err) { App.toast(err.message, 'danger'); }
     },
 
     async _resetUserPw(id) {
@@ -533,7 +574,12 @@ const Dashboard = {
             ]);
         } catch {}
 
-        const u = App.user || {};
+        // The full profile comes from the server. This read App.user, which nothing
+        // ever sets: the page showed blank fields, and saving it then wrote an
+        // empty name and an empty e-mail over the real ones.
+        let u = {};
+        try { u = await Api.me(); } catch { u = Api.getUser() || {}; }
+        this._profile = u;
         const memberDate = u.created_at ? new Date(u.created_at).toLocaleDateString(I18n.getLang(), { year: 'numeric', month: 'long', day: 'numeric' }) : '—';
         const roleBadgeColor = u.role === 'admin' ? 'danger' : u.role === 'editor' ? 'primary' : 'secondary';
         const storagePct = u.storage_limit_mb ? Math.min(100, Math.round((u.storage_used_mb || 0) / u.storage_limit_mb * 100)) : 0;
@@ -789,9 +835,9 @@ const Dashboard = {
         const email = document.getElementById('profile-email')?.value || '';
         try {
             await Api.updateProfile({ display_name: displayName, email });
-            if (App.user) {
-                App.user.display_name = displayName;
-                App.user.email = email;
+            if (this._profile) {
+                this._profile.display_name = displayName;
+                this._profile.email = email;
             }
             App.toast(I18n.t('account.profile_saved'), 'success');
         } catch (err) {
@@ -1051,6 +1097,8 @@ const Dashboard = {
                 listEl.querySelectorAll('.mod-reject').forEach(btn => {
                     btn.onclick = async () => {
                         const note = prompt(I18n.t('contrib.reject_reason') || 'Reason:');
+                        // Cancel means "do not reject", not "reject with no reason"
+                        if (note === null) return;
                         await Api.moderateContribution(parseInt(btn.dataset.id), 'rejected', note);
                         App.toast(I18n.t('contrib.status_rejected'), 'info');
                         loadContributions(currentFilter);

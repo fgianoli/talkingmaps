@@ -167,13 +167,36 @@ check('a quote in the category cannot open an attribute',
 // ── The submission form ──
 console.log('\nSubmission form');
 
+// The form is a panel of the viewer, not a popup of the map: a popup sits under
+// the narrative layer and could open behind the slide's text card.
 w.popupHtml = null;
+w.placed = [];
 V._showContributionForm(12.4, 41.9);
-const form = w.popupHtml || '';
+const panel = w.document.getElementById('tm-contribution-panel');
+check('the form opens as a panel of the viewer', !!panel && w.popupHtml === null);
+check('a pin marks the chosen spot',
+    w.placed.length === 1 && w.placed[0].ll[0] === 12.4 && /tm-contribution-draft/.test(w.placed[0].el.className));
+const options = panel ? [...panel.querySelectorAll('#contrib-category option')] : [];
 check('category names are escaped into the option list',
-    !/<option value="Rischio" onmouseover=/.test(form),
-    (form.match(/<option value="Rischio[^<]*<\/option>/) || ['n/d'])[0]);
-check('the harmless category still reaches the list', form.includes('Verde pubblico'));
+    options.length === 3 && !options.some(o => o.hasAttribute('onmouseover')),
+    options.map(o => o.outerHTML).join(' '));
+check('the harmless category still reaches the list', options.some(o => o.value === 'Verde pubblico'));
+check('the hostile one arrives intact as a value, not as markup',
+    options.some(o => o.value === 'Rischio" onmouseover="alert(1)'));
+V._closeContributionForm();
+check('closing the form removes the panel', !w.document.getElementById('tm-contribution-panel'));
+
+// A contribution waits for moderation, so the public list does not return it.
+// The reader's own point stays on the map, marked as pending.
+V._contributions = [];
+V._pendingContributions = [{ id: 50, lng: 11.3, lat: 44.5, title: 'Appena inviato', status: 'pending', created_at: '2026-01-01' }];
+w.placed = [];
+V._renderContributionMarkers();
+check('a contribution just sent stays on the map as pending',
+    w.placed.length === 1 && /tm-contribution-pending/.test(w.placed[0].el.className));
+check('its popup says it is awaiting moderation',
+    /contrib-pending/.test(V._buildContributionPopup(V._pendingContributions[0])));
+V._pendingContributions = [];
 
 // ── The contribute button ──
 console.log('\nContribute button');
@@ -203,11 +226,73 @@ check('asking to contribute from a mapless slide explains why it cannot',
 V._currentSlide = 1;
 let onCount = 0, offCount = 0;
 V._map = { on: () => { onCount++; }, off: () => { offCount++; } };
+V._setupKeyboard();
+let closed = 0;
+const closeBtn = w.document.createElement('button');
+closeBtn.id = 'viewer-close';
+closeBtn.addEventListener('click', () => { closed++; });
+w.document.getElementById('story-viewer').appendChild(closeBtn);
+
 V._startContributionMode();
 check('the mode arms on a map slide', V._contributionMode === true && onCount === 1);
-const esc = new w.KeyboardEvent('keydown', { key: 'Escape' });
-w.document.dispatchEvent(esc);
+check('a banner says what to do and how to back out',
+    !!w.document.querySelector('#tm-contribution-banner button'));
+check('the narrative layer steps aside while placing',
+    w.document.getElementById('story-viewer').classList.contains('tm-placing'));
+w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 check('Escape leaves no click handler behind', V._contributionMode === false && offCount === 1);
+// The same key also closes the story. Pressed to back out of placing a point, it
+// must not do both.
+check('Escape while placing does not close the story', closed === 0, closed);
+check('the banner and the placing state are gone',
+    !w.document.getElementById('tm-contribution-banner')
+    && !w.document.getElementById('story-viewer').classList.contains('tm-placing'));
+w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+check('with nothing to back out of, Escape closes the story as before', closed === 1, closed);
+
+// Leaving for a slide with no map while still choosing the spot disarms the mode
+V._startContributionMode();
+V._syncContributeButton(V._slides[2]);
+check('scrolling to a mapless slide disarms the mode', V._contributionMode === false);
+
+// ── Typing in the form ──
+console.log('\nTyping in the form');
+
+// The viewer's reading shortcuts listened on the whole document, so a space typed
+// into the title jumped to the next slide and an "f" went fullscreen.
+let jumps = 0, fullscreen = 0;
+V.goTo = () => { jumps++; };
+w.document.getElementById('story-viewer').requestFullscreen = () => { fullscreen++; };
+V._showContributionForm(12.4, 41.9);
+const titleInput = w.document.getElementById('contrib-title');
+for (const key of [' ', 'f', 'ArrowRight', 'ArrowDown']) {
+    titleInput.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+check('space and arrows typed in a field do not change slide', jumps === 0, jumps);
+check('an f typed in a field does not go fullscreen', fullscreen === 0, fullscreen);
+w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+check('the same keys still work as shortcuts outside a field', jumps === 1, jumps);
+titleInput.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+check('Escape in the form closes the form, not the story',
+    !w.document.getElementById('tm-contribution-panel') && closed === 1, closed);
+
+// ── Reaching the map through the narrative layer ──
+console.log('\nReaching the map');
+
+// The narrative layer covers the map. It used to swallow every click meant for
+// it: nothing on the map could be clicked, so no point could ever be placed.
+const ruleBody = (selector) => {
+    const at = viewerCss.indexOf('\n' + selector + ' {');
+    return at < 0 ? '' : viewerCss.slice(at, viewerCss.indexOf('}', at));
+};
+check('the narrative layer lets pointer events through to the map',
+    /pointer-events:\s*none/.test(ruleBody('.viewer-narrative-scroll')));
+check('it also gives way on touch screens while placing',
+    /pointer-events:\s*none/.test(ruleBody('#story-viewer.tm-placing .viewer-narrative-scroll')));
+check('the cards keep their own pointer events',
+    /pointer-events:\s*auto/.test(ruleBody('.viewer-slide-content')));
+check('the pointerdown trick that lost the press is gone',
+    !/addEventListener\('pointerdown'/.test(read('frontend/js/viewer.js')));
 
 // ── The upload path on the server ──
 console.log('\nServer-side upload hardening');

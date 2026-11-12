@@ -208,7 +208,11 @@ async def me(user: dict = Depends(get_current_user), db: AsyncSession = Depends(
     row = result.mappings().fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="User not found")
-    return dict(row)
+    profile = dict(row)
+    # The limit that actually applies, which for most accounts is the default
+    from routers.upload3d import effective_storage_limit_mb
+    profile["storage_limit_mb"] = await effective_storage_limit_mb(db, profile.get("storage_limit_mb"))
+    return profile
 
 
 @router.put("/change-password")

@@ -69,6 +69,29 @@ def _dir_size_mb(path: str) -> float:
     return total / (1024 * 1024)
 
 
+async def effective_storage_limit_mb(system_db: AsyncSession, own_limit) -> float:
+    """The quota that applies to a user.
+
+    A user's own storage_limit_mb is an exception an administrator has set for
+    that person. Without one, the limit is the installation-wide
+    default_storage_limit_mb setting. That setting used to be shown in the
+    admin panel and read by nothing, while every account carried a hard-coded
+    100 MB that no screen and no endpoint could change.
+    """
+    if own_limit is not None and float(own_limit) > 0:
+        return float(own_limit)
+    try:
+        row = await system_db.execute(
+            text("SELECT value FROM system_settings WHERE key = 'default_storage_limit_mb'")
+        )
+        value = row.scalar()
+        if value is not None and float(value) > 0:
+            return float(value)
+    except Exception:
+        pass
+    return float(settings.DEFAULT_STORAGE_LIMIT_MB)
+
+
 async def _check_quota(user_id: int, file_size: int, system_db: AsyncSession):
     """Check user storage quota."""
     result = await system_db.execute(
@@ -79,7 +102,7 @@ async def _check_quota(user_id: int, file_size: int, system_db: AsyncSession):
     if not row:
         return
     used_mb = float(row[0] or 0)
-    limit_mb = float(row[1] or settings.DEFAULT_STORAGE_LIMIT_MB)
+    limit_mb = await effective_storage_limit_mb(system_db, row[1])
     file_mb = file_size / (1024 * 1024)
     if used_mb + file_mb > limit_mb:
         raise HTTPException(
@@ -502,7 +525,7 @@ async def get_storage_quota(
     if not row:
         return {"used_mb": 0, "limit_mb": settings.DEFAULT_STORAGE_LIMIT_MB, "percent": 0}
     used = float(row[0] or 0)
-    limit = float(row[1] or settings.DEFAULT_STORAGE_LIMIT_MB)
+    limit = await effective_storage_limit_mb(system_db, row[1])
     return {
         "used_mb": round(used, 2),
         "limit_mb": round(limit, 2),

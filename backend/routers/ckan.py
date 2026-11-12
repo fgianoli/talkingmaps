@@ -238,6 +238,49 @@ async def get_resource(
         raise HTTPException(status_code=502, detail=f"Errore fetch risorsa: {str(e)}")
 
 
+async def _resolve_ogc_service(url: str, fmt: str, requested: str) -> tuple[str, str]:
+    """Turn a WMS/WFS resource URL into (service base URL, layer or feature type).
+
+    The layer comes, in order, from what the caller asked for, from the URL's own
+    layers / typeName parameter, or from the first entry of the capabilities.
+    """
+    from urllib.parse import parse_qsl, urlencode
+    from core.safe_http import fetch_validated
+    from routers.wfs_proxy import _parse_capabilities
+
+    parsed = urlparse(url)
+    pairs = parse_qsl(parsed.query, keep_blank_values=True)
+    lowered = {k.lower(): v for k, v in pairs}
+    # Keep only the parameters that are part of the address (a MapServer "map=",
+    # say); the request itself is rebuilt by whoever uses the layer
+    ogc_params = {"service", "request", "version", "layers", "typename", "typenames", "styles", "format",
+                  "outputformat", "srs", "crs", "srsname", "bbox", "width", "height", "transparent", "count",
+                  "maxfeatures"}
+    kept = [(k, v) for k, v in pairs if k.lower() not in ogc_params]
+    base_url = parsed._replace(query=urlencode(kept), fragment="").geturl()
+
+    layer = (requested or "").strip()
+    if not layer:
+        layer = (lowered.get("typenames") or lowered.get("typename") or "") if fmt == "WFS" else lowered.get("layers", "")
+        layer = layer.split(",")[0].strip()
+    if layer:
+        return base_url, layer
+
+    caps = {"SERVICE": fmt, "REQUEST": "GetCapabilities"}
+    caps_url = base_url + ("&" if "?" in base_url else "?") + urlencode(caps)
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            resp = await fetch_validated(client, caps_url, _is_safe_url)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail=f"Il servizio {fmt} non risponde: {e}")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"Il servizio {fmt} ha risposto {resp.status_code}")
+    available = _parse_capabilities(resp.text, fmt)
+    if not available:
+        raise HTTPException(status_code=422, detail=f"Il servizio {fmt} non elenca nessun layer")
+    return base_url, available[0]["name"]
+
+
 @router.post("/import-as-layer")
 async def import_as_layer(
     body: dict,
@@ -266,14 +309,27 @@ async def import_as_layer(
 
     async with AsyncSessionLocal() as db:
         if fmt in ("WMS", "WFS"):
-            # Create WMS layer
+            # A portal lists an OGC service by the address of its capabilities
+            # document, query string and all, and says nothing about which layer
+            # to draw. Both used to be stored as they came, as a WMS layer with no
+            # layer name — and a WFS as a WMS too — so neither could ever render.
+            base_url, layer_name = await _resolve_ogc_service(url, fmt, body.get("layers") or "")
+            if fmt == "WFS":
+                layer_type = "wfs"
+                source = {"url": base_url, "typeName": layer_name, "maxFeatures": 2000}
+                style = {"type": "circle", "paint": {"circle-radius": 5, "circle-color": "#4f6df5",
+                                                    "circle-stroke-width": 1, "circle-stroke-color": "#ffffff"}}
+            else:
+                layer_type = "wms"
+                source = {"url": base_url, "layers": layer_name}
+                style = {}
             result = await db.execute(sql_text(
-                """INSERT INTO layers (name, layer_type, source_config, owner_id, public)
-                   VALUES (:name, 'wms', CAST(:src AS jsonb), :owner, FALSE) RETURNING id"""
-            ), {"name": name, "src": json.dumps({"url": url, "layers": body.get("layers", "")}), "owner": user["id"]})
+                """INSERT INTO layers (name, layer_type, source_config, style_config, owner_id, public)
+                   VALUES (:name, :lt, CAST(:src AS jsonb), CAST(:style AS jsonb), :owner, FALSE) RETURNING id"""
+            ), {"name": name, "lt": layer_type, "src": json.dumps(source), "style": json.dumps(style), "owner": user["id"]})
             layer_id = result.fetchone()[0]
             await db.commit()
-            return {"id": layer_id, "type": "wms"}
+            return {"id": layer_id, "type": layer_type, "layer": layer_name}
 
         # Fetch the data
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
@@ -335,7 +391,8 @@ async def import_as_layer(
         # Detect geometry type
         geom_type = "point"
         if geojson.get("features"):
-            gt = geojson["features"][0].get("geometry", {}).get("type", "").lower()
+            first = next((f.get("geometry") for f in geojson["features"] if isinstance(f, dict) and f.get("geometry")), None) or {}
+            gt = str(first.get("type") or "").lower()
             if "polygon" in gt:
                 geom_type = "polygon"
             elif "line" in gt:

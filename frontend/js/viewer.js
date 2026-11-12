@@ -28,6 +28,10 @@ const StoryViewer = {
     _contributions: [],
     _contributionMarkers: [],
     _contributionMode: false,  // true when user is placing a point
+    _stopContributionMode: null,
+    _contributionPin: null,
+    // Sent by this reader in this visit and still awaiting moderation
+    _pendingContributions: [],
 
     // Layouts that show the map (2D or 3D) — cover hides the map (fullscreen copertina)
     // image-map: navigable image (painting, floor plan) via MapLibre image source
@@ -234,11 +238,13 @@ const StoryViewer = {
         }
         document.getElementById('viewer-audio-control')?.remove();
         // Cleanup contributions
+        this._stopContributionMode?.();
+        this._closeContributionForm();
         this._contributionMarkers.forEach(m => m.remove());
         this._contributionMarkers = [];
         this._contributions = [];
+        this._pendingContributions = [];
         document.getElementById('tm-contribute-btn')?.remove();
-        document.getElementById('tm-contribution-panel')?.remove();
         this._data = null;
         this._slides = [];
         this._chartInstances = [];
@@ -669,7 +675,7 @@ const StoryViewer = {
                         ? { coordinates: slide.map_config.image_coordinates }
                         : {},
                 });
-            } else if (slide.basemap_id === 'none') {
+            } else if (slide.basemap_id === 'none' || slide.map_config?.no_basemap) {
                 TmMap.setBasemap(null, true); // no background
             } else if (slide.basemap_id) {
                 const basemap = (this._data.basemaps || []).find(b => b.id == slide.basemap_id);
@@ -682,11 +688,13 @@ const StoryViewer = {
         // Camera animation (only for map layouts)
         if (hasMap && slide.map_center) {
             if (this._is3D || is3DLayout) {
+                // The slide's centre is what the camera looks at, as on the flat map
                 Cesium3D.flyTo({
-                    position: [slide.map_center.lng, slide.map_center.lat, this._zoomToHeight(slide.map_zoom || 10)],
+                    target: [slide.map_center.lng, slide.map_center.lat],
+                    range: this._zoomToHeight(slide.map_zoom || 10),
                     heading: slide.map_bearing || 0,
-                    pitch: -(slide.map_pitch || 45),
-                    duration: 2,
+                    tilt: slide.map_pitch || 45,
+                    duration: 2.5,
                 });
             } else {
                 const anim = slide.map_animation || 'flyTo';
@@ -843,7 +851,8 @@ const StoryViewer = {
 
         // Remove old elements
         document.getElementById('tm-contribute-btn')?.remove();
-        document.getElementById('tm-contribution-panel')?.remove();
+        this._closeContributionForm();
+        this._pendingContributions = [];
 
         const btn = document.createElement('button');
         btn.id = 'tm-contribute-btn';
@@ -853,9 +862,21 @@ const StoryViewer = {
 
         // Only show if user is logged in
         if (!Api.isLoggedIn()) {
-            btn.innerHTML = '<i class="bi bi-lock"></i> ' + I18n.t('contrib.login_required');
-            btn.classList.add('disabled');
-            btn.onclick = () => App.toast(I18n.t('contrib.login_required'), 'warning');
+            btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> ' + I18n.t('contrib.login_required');
+            if (App.embedMode) {
+                // Inside someone else's page there is no login screen to go to
+                btn.classList.add('disabled');
+                btn.onclick = () => App.toast(I18n.t('contrib.login_required'), 'warning');
+            } else {
+                // The button says "log in to contribute" and used to answer with a
+                // toast saying the same thing. Now it goes to the login screen, and
+                // the story is reopened once the reader is in.
+                btn.onclick = () => {
+                    try { sessionStorage.setItem('tm_return_to_story', String(story.id)); } catch { /* private mode */ }
+                    this.destroy();
+                    App.showLogin();
+                };
+            }
         } else {
             btn.onclick = () => this._startContributionMode();
         }
@@ -880,9 +901,10 @@ const StoryViewer = {
         this._contributionMarkers.forEach(m => m.remove());
         this._contributionMarkers = [];
 
-        if (!this._map || !this._contributions.length) return;
+        const all = [...this._contributions, ...this._pendingContributions];
+        if (!this._map || !all.length) return;
 
-        this._contributions.forEach(c => {
+        all.forEach(c => {
             // Test for a usable number, not for truthiness: a point on the
             // Greenwich meridian or the equator has a legitimate 0 here.
             const lng = Number(c.lng), lat = Number(c.lat);
@@ -891,6 +913,7 @@ const StoryViewer = {
             const el = document.createElement('div');
             el.className = 'tm-contribution-marker';
             el.innerHTML = '<i class="bi bi-geo-alt-fill"></i>';
+            if (c.status === 'pending') el.classList.add('tm-contribution-pending');
             if (c.category) {
                 el.dataset.category = c.category;
                 el.title = c.category;
@@ -902,9 +925,9 @@ const StoryViewer = {
                 if (i >= 0) el.classList.add('tm-cat-' + (i % 6));
             }
 
-            const marker = new maplibregl.Marker({ element: el })
+            const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
                 .setLngLat([lng, lat])
-                .setPopup(new maplibregl.Popup({ maxWidth: '320px', offset: 20 })
+                .setPopup(new maplibregl.Popup({ maxWidth: '320px', offset: 30 })
                     .setHTML(this._buildContributionPopup(c)))
                 .addTo(this._map);
 
@@ -914,6 +937,9 @@ const StoryViewer = {
 
     _buildContributionPopup(c) {
         let html = '<div class="tm-contribution-popup">';
+        if (c.status === 'pending') {
+            html += `<div class="contrib-pending"><i class="bi bi-hourglass-split"></i> ${App.escHtml(I18n.t('contrib.pending_note'))}</div>`;
+        }
         html += `<h4>${DOMPurify.sanitize(c.title)}</h4>`;
         if (c.author_display_name || c.author_name) {
             html += `<div class="contrib-author"><i class="bi bi-person"></i> ${DOMPurify.sanitize(c.author_display_name || c.author_name)}</div>`;
@@ -956,32 +982,45 @@ const StoryViewer = {
             return;
         }
 
+        this._closeContributionForm();
         this._contributionMode = true;
 
+        const viewer = document.getElementById('story-viewer');
         const mapContainer = document.getElementById('viewer-map-container');
+        // The narrative layer sits above the map and, on touch screens, takes the
+        // gestures so the story can be scrolled. While a point is being placed the
+        // map has to receive them instead, on every kind of device.
+        viewer?.classList.add('tm-placing');
         mapContainer?.classList.add('contribution-placing');
 
-        App.toast(I18n.t('contrib.click_map'), 'info');
+        // A banner rather than a toast: it stays for as long as the mode is armed
+        // and carries the way out, which a toast that fades after a few seconds
+        // left the reader to guess.
+        const banner = document.createElement('div');
+        banner.id = 'tm-contribution-banner';
+        banner.className = 'tm-contribution-banner';
+        banner.innerHTML = `<i class="bi bi-geo-alt-fill"></i><span>${App.escHtml(I18n.t('contrib.click_map'))}</span>` +
+            `<button type="button" class="tm-contribution-banner-cancel">${App.escHtml(I18n.t('contrib.cancel'))}</button>`;
+        viewer?.appendChild(banner);
 
-        // One exit path for both outcomes, so neither listener outlives the mode
+        // One exit path for every outcome, so no listener outlives the mode
         const stop = () => {
             this._contributionMode = false;
+            this._stopContributionMode = null;
+            viewer?.classList.remove('tm-placing');
             mapContainer?.classList.remove('contribution-placing');
-            this._map.off('click', clickHandler);
-            document.removeEventListener('keydown', escHandler);
+            banner.remove();
+            this._map?.off('click', clickHandler);
         };
+        this._stopContributionMode = stop;
 
         const clickHandler = (e) => {
             stop();
             this._showContributionForm(e.lngLat.lng, e.lngLat.lat);
         };
 
-        const escHandler = (e) => {
-            if (e.key === 'Escape') stop();
-        };
-
+        banner.querySelector('button').addEventListener('click', stop);
         this._map.on('click', clickHandler);
-        document.addEventListener('keydown', escHandler);
     },
 
     /** Does this slide actually show the map? */
@@ -992,18 +1031,50 @@ const StoryViewer = {
     /** Hide the contribute button on slides with no reachable map. */
     _syncContributeButton(slide) {
         const btn = document.getElementById('tm-contribute-btn');
-        if (btn) btn.style.display = this._slideHasMap(slide) ? '' : 'none';
+        const hasMap = this._slideHasMap(slide);
+        if (btn) btn.style.display = hasMap ? '' : 'none';
+        // Scrolling away to a slide without a map while still choosing the spot
+        // would leave the mode armed on a map nobody can see.
+        if (!hasMap && this._stopContributionMode) this._stopContributionMode();
     },
 
+    _closeContributionForm() {
+        this._contributionPin?.remove();
+        this._contributionPin = null;
+        document.getElementById('tm-contribution-panel')?.remove();
+    },
+
+    /**
+     * The form for a new contribution, with a pin on the chosen spot.
+     *
+     * The form is a panel of the viewer, not a popup of the map: a popup lives
+     * inside the map, underneath the narrative layer, so it could open behind the
+     * slide's text card where its fields cannot be reached. The pin stays
+     * draggable until the contribution is sent, so a slightly-off click is
+     * corrected by moving it rather than by starting over.
+     */
     _showContributionForm(lng, lat) {
         const storyId = this._data.story.id;
         const categories = this._data.story.settings?.participatory_categories || [];
+        this._closeContributionForm();
+
+        const pinEl = document.createElement('div');
+        pinEl.className = 'tm-contribution-marker tm-contribution-draft';
+        pinEl.innerHTML = '<i class="bi bi-geo-alt-fill"></i>';
+        const pin = new maplibregl.Marker({ element: pinEl, draggable: true, anchor: 'bottom' })
+            .setLngLat([lng, lat])
+            .addTo(this._map);
+        this._contributionPin = pin;
+        const position = () => {
+            const ll = pin.getLngLat?.();
+            return ll ? { lng: ll.lng, lat: ll.lat } : { lng, lat };
+        };
 
         let categoryOptions = '';
         if (categories.length > 0) {
             categoryOptions = `
-                <div class="mb-3">
-                    <label class="form-label">${I18n.t('contrib.category')}</label>
+                <div class="mb-2">
+                    <label class="form-label" for="contrib-category">${I18n.t('contrib.category')}</label>
                     <select id="contrib-category" class="form-select form-select-sm">
                         <option value="">—</option>
                         ${categories.map(c => `<option value="${App.escHtml(c)}">${App.escHtml(c)}</option>`).join('')}
@@ -1011,80 +1082,94 @@ const StoryViewer = {
                 </div>`;
         }
 
-        const formHtml = `
-            <div class="tm-contribution-form">
+        const panel = document.createElement('div');
+        panel.id = 'tm-contribution-panel';
+        panel.className = 'tm-contribution-panel';
+        panel.innerHTML = `
+            <form class="tm-contribution-form" novalidate>
                 <h5><i class="bi bi-plus-circle"></i> ${I18n.t('contrib.new')}</h5>
-                <div class="mb-3">
-                    <label class="form-label">${I18n.t('contrib.title')} *</label>
-                    <input type="text" id="contrib-title" class="form-control form-control-sm" required>
+                <div class="mb-2">
+                    <label class="form-label" for="contrib-title">${I18n.t('contrib.title')} *</label>
+                    <input type="text" id="contrib-title" class="form-control form-control-sm" maxlength="200" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">${I18n.t('contrib.description')}</label>
+                <div class="mb-2">
+                    <label class="form-label" for="contrib-description">${I18n.t('contrib.description')}</label>
                     <textarea id="contrib-description" class="form-control form-control-sm" rows="3"></textarea>
                 </div>
                 ${categoryOptions}
-                <div class="mb-3">
-                    <label class="form-label">${I18n.t('contrib.media')}</label>
-                    <input type="file" id="contrib-file" class="form-control form-control-sm" accept="image/*,video/*,audio/*">
+                <div class="mb-2">
+                    <label class="form-label" for="contrib-file">${I18n.t('contrib.media')}</label>
+                    <input type="file" id="contrib-file" class="form-control form-control-sm" accept="image/*,video/mp4,video/webm,audio/*">
                     <small class="text-muted">${I18n.t('contrib.media_hint')}</small>
                 </div>
-                <div class="mb-2 text-muted small">
-                    <i class="bi bi-geo-alt"></i> ${lat.toFixed(5)}, ${lng.toFixed(5)}
+                <div class="tm-contribution-where">
+                    <i class="bi bi-geo-alt"></i> <span id="contrib-coords"></span>
+                    <span class="tm-contribution-where-hint">${I18n.t('contrib.drag_hint')}</span>
                 </div>
                 <div class="d-flex gap-2">
-                    <button id="contrib-submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <button type="submit" id="contrib-submit" class="btn btn-sm btn-primary flex-grow-1">
                         <i class="bi bi-send"></i> ${I18n.t('contrib.submit')}
                     </button>
-                    <button id="contrib-cancel" class="btn btn-sm btn-outline-secondary">
+                    <button type="button" id="contrib-cancel" class="btn btn-sm btn-outline-secondary">
                         ${I18n.t('contrib.cancel')}
                     </button>
                 </div>
-            </div>
+            </form>
         `;
+        document.getElementById('story-viewer').appendChild(panel);
 
-        // Show as popup on map at the clicked location
-        const popup = new maplibregl.Popup({ maxWidth: '360px', closeOnClick: false })
-            .setLngLat([lng, lat])
-            .setHTML(formHtml)
-            .addTo(this._map);
+        const coordsEl = panel.querySelector('#contrib-coords');
+        const showCoords = () => {
+            const p = position();
+            coordsEl.textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+        };
+        showCoords();
+        pin.on?.('drag', showCoords);
 
-        // Wire up buttons after DOM insertion
-        setTimeout(() => {
-            document.getElementById('contrib-cancel')?.addEventListener('click', () => popup.remove());
-            document.getElementById('contrib-submit')?.addEventListener('click', async () => {
-                const title = document.getElementById('contrib-title')?.value?.trim();
-                if (!title) {
-                    App.toast(I18n.t('contrib.title_required'), 'warning');
-                    return;
-                }
+        const submitBtn = panel.querySelector('#contrib-submit');
+        const submitLabel = submitBtn.innerHTML;
 
-                const data = {
-                    title,
-                    description: document.getElementById('contrib-description')?.value?.trim() || null,
-                    category: document.getElementById('contrib-category')?.value || null,
-                    lng,
-                    lat,
-                };
-                const fileInput = document.getElementById('contrib-file');
-                const file = fileInput?.files?.[0] || null;
+        panel.querySelector('#contrib-cancel').addEventListener('click', () => this._closeContributionForm());
+        panel.querySelector('form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const titleEl = panel.querySelector('#contrib-title');
+            const title = titleEl.value.trim();
+            if (!title) {
+                App.toast(I18n.t('contrib.title_required'), 'warning');
+                titleEl.focus();
+                return;
+            }
 
-                const submitBtn = document.getElementById('contrib-submit');
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+            const p = position();
+            const data = {
+                title,
+                description: panel.querySelector('#contrib-description').value.trim() || null,
+                category: panel.querySelector('#contrib-category')?.value || null,
+                lng: p.lng,
+                lat: p.lat,
+            };
+            const file = panel.querySelector('#contrib-file').files?.[0] || null;
 
-                try {
-                    await Api.createContribution(storyId, data, file);
-                    popup.remove();
-                    App.toast(I18n.t('contrib.success'), 'success');
-                    // Reload contributions
-                    this._loadContributions(storyId);
-                } catch (err) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="bi bi-send"></i> ' + I18n.t('contrib.submit');
-                    App.toast(err.message || I18n.t('contrib.error'), 'danger');
-                }
-            });
-        }, 100);
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            try {
+                const created = await Api.createContribution(storyId, data, file);
+                this._closeContributionForm();
+                App.toast(I18n.t('contrib.success'), 'success');
+                // A contribution waits for moderation, so the public list will not
+                // return it. Without a trace on the map it looked as though nothing
+                // had been sent, and readers sent the same point again.
+                this._pendingContributions.push({ ...data, ...(created || {}), status: 'pending' });
+                this._loadContributions(storyId);
+            } catch (err) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = submitLabel;
+                App.toast(err.message || I18n.t('contrib.error'), 'danger');
+            }
+        });
+
+        panel.querySelector('#contrib-title').focus();
     },
 
     // ═══════════════════════════════════════
@@ -1401,7 +1486,26 @@ const StoryViewer = {
                 const style = l.custom_style && Object.keys(l.custom_style).length ? l.custom_style : l.style_config;
                 const color = style?.paint?.['fill-color'] || style?.paint?.['line-color'] || style?.paint?.['circle-color'] || '#4f6df5';
                 const type = style?.type || l.layer_type || 'fill';
-                items.push({ label: l.layer_name, color, type });
+                // A colour driven by the data is a list of classes, not one colour.
+                // It used to be written into the swatch as it was — an expression
+                // is not a CSS colour, so the swatch came out blank.
+                const classes = this._legendClasses(color);
+                if (classes) {
+                    items.push({ label: l.layer_name, heading: true });
+                    classes.forEach(c => items.push({ ...c, type, indent: true }));
+                } else {
+                    items.push({ label: l.layer_name, color: typeof color === 'string' ? color : '#4f6df5', type });
+                }
+            });
+        }
+
+        // Contributions from readers, one entry per category in use
+        if (this._data.story.settings?.participatory_enabled && this._contributions.length) {
+            const palette = ['#e0a30c', '#1f9d61', '#d1533a', '#2f6fd0', '#8a4fbd', '#0f8f9e'];
+            const cats = this._data.story.settings.participatory_categories || [];
+            const used = new Set(this._contributions.map(c => c.category).filter(Boolean));
+            cats.forEach((cat, i) => {
+                if (used.has(cat)) items.push({ label: cat, color: palette[i % 6], type: 'circle' });
             });
         }
 
@@ -1410,8 +1514,8 @@ const StoryViewer = {
         if (drawn?.features?.length) {
             const hasLines = drawn.features.some(f => f.geometry?.type === 'LineString');
             const hasPolys = drawn.features.some(f => f.geometry?.type === 'Polygon');
-            if (hasLines) items.push({ label: 'Linee', color: '#4f6df5', type: 'line' });
-            if (hasPolys) items.push({ label: 'Aree', color: '#4f6df5', type: 'fill' });
+            if (hasLines) items.push({ label: I18n.t('viewer.legend_lines'), color: '#4f6df5', type: 'line' });
+            if (hasPolys) items.push({ label: I18n.t('viewer.legend_areas'), color: '#4f6df5', type: 'fill' });
         }
 
         // Markers
@@ -1420,7 +1524,7 @@ const StoryViewer = {
             const colors = [...new Set(slideMarkers.map(m => m.color || '#e74c3c'))];
             colors.forEach(c => {
                 const markersOfColor = slideMarkers.filter(m => (m.color || '#e74c3c') === c);
-                const label = markersOfColor.length === 1 ? markersOfColor[0].title : `Marker (${markersOfColor.length})`;
+                const label = (markersOfColor.length === 1 && markersOfColor[0].title) || `${I18n.t('viewer.legend_markers')} (${markersOfColor.length})`;
                 items.push({ label, color: c, type: 'circle' });
             });
         }
@@ -1430,16 +1534,71 @@ const StoryViewer = {
         const legend = document.createElement('div');
         legend.id = 'viewer-legend';
         legend.className = 'viewer-legend';
-        legend.innerHTML = `<h4><i class="bi bi-list-ul"></i> Legenda</h4>` +
+        // Labels are layer names, marker titles and category names: all written by
+        // people, so all escaped. The colour goes into a style attribute and is
+        // only accepted when it looks like one.
+        const safeColor = c => (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\)|[a-z]+)$/i.test(String(c).trim()) ? String(c).trim() : '#4f6df5');
+        legend.innerHTML = `<h4><i class="bi bi-list-ul"></i> ${App.escHtml(I18n.t('viewer.legend'))}</h4>` +
             items.map(it => {
+                if (it.heading) return `<div class="legend-heading">${App.escHtml(it.label)}</div>`;
                 const swatchClass = it.type === 'line' ? 'legend-swatch line' : 'legend-swatch';
-                return `<div class="legend-item">
-                    <div class="${swatchClass}" style="background:${it.color}${it.type === 'circle' ? ';border-radius:50%' : ''}"></div>
-                    <span class="legend-label">${it.label}</span>
+                return `<div class="legend-item${it.indent ? ' legend-item-class' : ''}">
+                    <div class="${swatchClass}" style="background:${safeColor(it.color)}${it.type === 'circle' ? ';border-radius:50%' : ''}"></div>
+                    <span class="legend-label">${App.escHtml(it.label)}</span>
                 </div>`;
             }).join('');
 
         document.getElementById('story-viewer').appendChild(legend);
+    },
+
+    /**
+     * Turn a data-driven colour expression into legend classes.
+     * Understands the three forms the symbology editor writes: step (graduated),
+     * match (categorised) and interpolate (continuous ramp).
+     * @returns {Array<{label: string, color: string}>|null} null for a plain colour
+     */
+    _legendClasses(expr) {
+        if (!Array.isArray(expr)) return null;
+        const fmt = v => (typeof v === 'number' ? v.toLocaleString(I18n.getLang()) : String(v));
+        const isColor = v => typeof v === 'string';
+        const op = expr[0];
+
+        if (op === 'step' && expr.length >= 5) {
+            // ['step', input, c0, t1, c1, t2, c2, ...]
+            const out = [];
+            const stops = [];
+            for (let i = 3; i + 1 < expr.length; i += 2) stops.push([expr[i], expr[i + 1]]);
+            if (!isColor(expr[2]) || !stops.every(([, c]) => isColor(c))) return null;
+            out.push({ label: `< ${fmt(stops[0][0])}`, color: expr[2] });
+            stops.forEach(([t, c], i) => {
+                const next = stops[i + 1];
+                out.push({ label: next ? `${fmt(t)} – ${fmt(next[0])}` : `≥ ${fmt(t)}`, color: c });
+            });
+            return out;
+        }
+
+        if (op === 'match' && expr.length >= 5) {
+            // ['match', input, v1, c1, v2, c2, ..., fallback]
+            const out = [];
+            for (let i = 2; i + 1 < expr.length - 1; i += 2) {
+                if (!isColor(expr[i + 1])) return null;
+                const label = Array.isArray(expr[i]) ? expr[i].map(fmt).join(', ') : fmt(expr[i]);
+                out.push({ label, color: expr[i + 1] });
+            }
+            return out.length ? out : null;
+        }
+
+        if (op === 'interpolate' && expr.length >= 7) {
+            // ['interpolate', [type], input, s1, c1, s2, c2, ...]
+            const out = [];
+            for (let i = 3; i + 1 < expr.length; i += 2) {
+                if (!isColor(expr[i + 1])) return null;
+                out.push({ label: fmt(expr[i]), color: expr[i + 1] });
+            }
+            return out.length ? out : null;
+        }
+
+        return null;
     },
 
     // ── Drawn Features ────────────────────
@@ -1537,9 +1696,10 @@ const StoryViewer = {
                     Cesium3D.init('viewer-cesium', {
                         ionToken: settings.cesium_ion_token || '',
                         camera: {
-                            position: [state.center.lng, state.center.lat, this._zoomToHeight(state.zoom)],
+                            target: [state.center.lng, state.center.lat],
+                            range: this._zoomToHeight(state.zoom),
                             heading: state.bearing || 0,
-                            pitch: -45,
+                            tilt: state.pitch || 45,
                         },
                     });
 
@@ -1608,6 +1768,22 @@ const StoryViewer = {
     // ── Keyboard ─────────────────────────
     _setupKeyboard() {
         this._keyHandler = (e) => {
+            // These are shortcuts for reading, not for writing. Without this guard a
+            // space typed into the contribution form or the place search jumped to
+            // the next slide, an "f" went fullscreen and the arrows left the field.
+            const t = e.target;
+            const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+            if (typing && e.key !== 'Escape') return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+            if (e.key === 'Escape' && (this._stopContributionMode || document.getElementById('tm-contribution-panel'))) {
+                // Escape backs out of the contribution first; closing the whole
+                // story on the same key threw away whatever had been typed.
+                this._stopContributionMode?.();
+                this._closeContributionForm();
+                return;
+            }
+
             if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
                 e.preventDefault();
                 this.goTo(this._currentSlide + 1);
@@ -1658,39 +1834,42 @@ const StoryViewer = {
     },
 
     // ── Map Interactivity ────────────────
+    /**
+     * The narrative layer covers the whole viewer, map included. With a mouse it
+     * simply lets pointer events through wherever there is no text (see
+     * .viewer-narrative-scroll in viewer.css), so the map underneath is panned,
+     * zoomed and clicked directly.
+     *
+     * On a touch screen the layer keeps the gestures, because that is how a reader
+     * scrolls the story. A tap is not a scroll, though, and it used to die there:
+     * no marker popup ever opened on a phone. So a tap that lands on the bare
+     * layer is handed to whatever sits underneath it.
+     *
+     * This replaces an earlier trick that switched the layer's pointer-events off
+     * on pointerdown. By then the press had already been delivered to the layer, so
+     * the map saw a release with no press: no drag, and a click whose target was
+     * neither element. Nothing on the map could be clicked at all.
+     */
     _setupMapInteractivity() {
         const narrative = document.getElementById('viewer-narrative');
-        const mapContainer = document.getElementById('viewer-map-container');
-        if (!narrative || !mapContainer) return;
+        if (!narrative || narrative.dataset.tapForwarding) return;
+        narrative.dataset.tapForwarding = '1';
 
-        // When pointer is over empty slide area (not content), let map handle it
-        narrative.addEventListener('pointerdown', (e) => {
-            // If target is the slide itself (not content card or interactive element), forward to map
-            if (e.target.closest('.viewer-slide-content, .scroll-hint, .viewer-text-media-wrapper, .viewer-legend, button, a, input, select, textarea')) return;
-            // Temporarily disable pointer events on narrative so map gets the event
-            narrative.style.pointerEvents = 'none';
-            // Re-enable on pointer up or after a short delay
-            const restore = () => {
-                narrative.style.pointerEvents = '';
-                document.removeEventListener('pointerup', restore);
-                document.removeEventListener('pointercancel', restore);
-            };
-            document.addEventListener('pointerup', restore);
-            document.addEventListener('pointercancel', restore);
-            // Also restore after drag/pan ends (safety net)
-            setTimeout(restore, 5000);
-        });
-
-        // Forward wheel events on empty areas to the map for zoom
-        narrative.addEventListener('wheel', (e) => {
-            if (e.target.closest('.viewer-slide-content, .viewer-text-media-wrapper')) return;
-            // Check if the current slide has a map
+        narrative.addEventListener('click', (e) => {
+            if (e.target !== narrative || !e.isTrusted) return;
             const slide = this._slides[this._currentSlide];
-            if (!slide || !this._mapLayouts.includes(slide.layout || 'side-left')) return;
-            // Forward wheel to map by temporarily hiding narrative from events
+            if (!this._slideHasMap(slide)) return;
+
+            const previous = narrative.style.pointerEvents;
             narrative.style.pointerEvents = 'none';
-            requestAnimationFrame(() => { narrative.style.pointerEvents = ''; });
-        }, { passive: true });
+            const below = document.elementFromPoint(e.clientX, e.clientY);
+            narrative.style.pointerEvents = previous;
+            if (!below || below === narrative || !below.closest('#viewer-map-container')) return;
+
+            // MapLibre only reports a click that follows a press at the same spot
+            const init = { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY, button: 0 };
+            ['mousedown', 'mouseup', 'click'].forEach(type => below.dispatchEvent(new MouseEvent(type, init)));
+        });
     },
 
     // ── Geocode Search ──────────────────

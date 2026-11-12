@@ -151,6 +151,7 @@ const Api = {
     deleteLayer(id) { return this.del(`/api/layers/${id}`); },
     addLayerToStory(storyId, data) { return this.post(`/api/layers/story/${storyId}`, data); },
     removeLayerFromStory(storyId, layerId) { return this.del(`/api/layers/story/${storyId}/${layerId}`); },
+    updateStoryLayer(storyId, layerId, data) { return this.put(`/api/layers/story/${storyId}/${layerId}`, data); },
 
     uploadGeoJSON(file) {
         const form = new FormData();
@@ -211,6 +212,7 @@ const Api = {
     createUser(data) { return this.post('/api/users/', data); },
     toggleUser(id) { return this.put(`/api/users/${id}/toggle`, {}); },
     resetPassword(id, password) { return this.put(`/api/users/${id}/reset-password`, { password }); },
+    setStorageLimit(id, limitMb) { return this.put(`/api/users/${id}/storage-limit`, { limit_mb: limitMb }); },
 
     // Settings
     listSettings() { return this.get('/api/settings/'); },

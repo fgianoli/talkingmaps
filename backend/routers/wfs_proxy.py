@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
-from core.security import get_current_user
+from core.security import get_current_user, get_current_user_optional
 
 router = APIRouter()
 
@@ -44,7 +44,7 @@ def _is_private_host(hostname: str) -> bool:
     return False
 
 
-async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = None) -> bool:
+async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = None, registered_layers: bool = False) -> bool:
     """Check against static whitelist + user's service catalog. Block private IPs."""
     from routers.wms_proxy import ALLOWED_HOSTS
     try:
@@ -62,6 +62,17 @@ async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = Non
             result = await db.execute(
                 text("SELECT id FROM service_catalog WHERE owner_id = :uid AND url LIKE :pattern"),
                 {"uid": user_id, "pattern": f"%{host}%"}
+            )
+            if result.fetchone():
+                return True
+        # A host some author has already registered a WFS layer on. This is what
+        # lets a story's readers load that layer: the map fetches it without a
+        # token, and most readers have no account to begin with.
+        if db and registered_layers:
+            result = await db.execute(
+                text("""SELECT 1 FROM layers
+                        WHERE layer_type = 'wfs' AND source_config->>'url' LIKE :pattern LIMIT 1"""),
+                {"pattern": f"%://{host}%"}
             )
             if result.fetchone():
                 return True
@@ -178,11 +189,18 @@ async def get_features(
     type_name: str = Query(..., description="Feature type name"),
     max_features: int = Query(1000, description="Max features to return"),
     srs: str = Query("EPSG:4326", description="Output SRS"),
-    user: dict = Depends(get_current_user),
+    user: dict | None = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_db),
 ):
-    """Proxy WFS GetFeature, return GeoJSON."""
-    if not await _is_host_allowed(url, db, user["id"]):
+    """Proxy WFS GetFeature, return GeoJSON.
+
+    No login required: MapLibre fetches a layer's source by URL and sends no
+    Authorization header, so with a mandatory login a WFS layer never loaded — not
+    in the editor and not for readers. The host check is what guards this route.
+    """
+    user_id = user["id"] if user else None
+    max_features = max(1, min(max_features, 10000))
+    if not await _is_host_allowed(url, db, user_id, registered_layers=True):
         raise HTTPException(status_code=403, detail="Host non consentito")
 
     params = {
@@ -200,7 +218,7 @@ async def get_features(
     try:
         async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
             resp = await fetch_validated(
-                client, full_url, lambda u: _is_host_allowed(u, db, user["id"])
+                client, full_url, lambda u: _is_host_allowed(u, db, user_id, registered_layers=True)
             )
             content_type = resp.headers.get("content-type", "application/json")
             return Response(

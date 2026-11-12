@@ -35,9 +35,15 @@ async def search_users(
 @router.get("/")
 async def list_users(user: dict = Depends(require_admin), db: AsyncSession = Depends(get_system_db)):
     result = await db.execute(text(
-        "SELECT id, username, display_name, email, role, active, created_at FROM users ORDER BY id"
+        "SELECT id, username, display_name, email, role, active, created_at, storage_used_mb, storage_limit_mb FROM users ORDER BY id"
     ))
-    return [dict(r) for r in result.mappings().all()]
+    users = [dict(r) for r in result.mappings().all()]
+    from routers.upload3d import effective_storage_limit_mb
+    default_limit = await effective_storage_limit_mb(db, None)
+    for u in users:
+        # storage_limit_mb stays null when the account follows the default
+        u["storage_limit_effective_mb"] = float(u["storage_limit_mb"]) if u.get("storage_limit_mb") else default_limit
+    return users
 
 
 @router.post("/")
@@ -67,6 +73,31 @@ async def toggle_user(user_id: int, user: dict = Depends(require_admin), db: Asy
         raise HTTPException(status_code=404, detail="Utente non trovato")
     await db.commit()
     return {"id": user_id, "active": row[0]}
+
+
+@router.put("/{user_id}/storage-limit")
+async def set_storage_limit(user_id: int, body: dict, user: dict = Depends(require_admin), db: AsyncSession = Depends(get_system_db)):
+    """Give one account its own 3D storage quota, or put it back on the default.
+
+    Body: {"limit_mb": 2048} for a personal limit, {"limit_mb": null} for the default.
+    """
+    raw = body.get("limit_mb")
+    limit = None
+    if raw not in (None, ""):
+        try:
+            limit = float(raw)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Limite non valido")
+        if limit <= 0 or limit > 1_000_000:
+            raise HTTPException(status_code=400, detail="Il limite deve essere fra 1 e 1.000.000 MB")
+    result = await db.execute(
+        text("UPDATE users SET storage_limit_mb = :l, updated_at = NOW() WHERE id = :id RETURNING id"),
+        {"l": limit, "id": user_id},
+    )
+    if not result.fetchone():
+        raise HTTPException(status_code=404, detail="Utente non trovato")
+    await db.commit()
+    return {"id": user_id, "limit_mb": limit}
 
 
 @router.put("/{user_id}/reset-password")

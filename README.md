@@ -23,7 +23,7 @@ Pensato per giornalisti, ricercatori, studenti e chiunque voglia raccontare stor
 - **Gestione utenti** – Ruoli admin/editor/viewer, autenticazione JWT
 - **Condivisione** – Storie pubbliche, link di condivisione, embed
 - **Assistente AI** – Genera testi, traduzioni, grafici e immagini con OpenAI (GPT/DALL-E), Anthropic (Claude), Google (Gemini). Chiavi API criptate per utente
-- **Storymap di esempio** – Sette storie dimostrative pubbliche create all'avvio con `SEED_DEMO_STORIES=true`: tour cinematico, effetti narrativi, riproduzione temporale, globo 3D, immagine navigabile, hotspot nel testo e una storia costruita su dati aperti veri
+- **Storymap di esempio** – Otto storie dimostrative pubbliche create all'avvio con `SEED_DEMO_STORIES=true`, costruite su dati veri: tour cinematico, numeri chiave e confronto prima/dopo su immagini satellitari NASA del lago d'Aral, riproduzione temporale della sequenza sismica 2016-17 (catalogo USGS), globo 3D delle Alpi, la pianta di Imola di Leonardo come immagine navigabile, hotspot nel testo, mappa partecipata e aree protette da un portale CKAN. Con `SEED_DEMO_STORIES=refresh` le demo già presenti vengono sostituite quando ne esiste una versione più recente
 - **Dockerizzato** – Deploy con un comando
 
 ## Stack Tecnologico

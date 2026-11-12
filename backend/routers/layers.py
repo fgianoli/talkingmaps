@@ -3,10 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from core.database import get_db
+from core.database import get_db, get_system_db
 from core.security import get_current_user, require_editor
 from core.config import settings
 from core.safe_files import safe_extract
+from core.authz import require_story_access
 import aiofiles
 import os
 import uuid
@@ -34,19 +35,35 @@ class LayerUpdate(BaseModel):
 
 
 @router.get("/")
-async def list_layers(user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_layers(
+    user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    system_db: AsyncSession = Depends(get_system_db),
+):
     if user["role"] in ("admin", "editor"):
-        result = await db.execute(text(
-            """SELECT l.*, u.display_name as owner_name FROM layers l
-               LEFT JOIN users u ON l.owner_id = u.id ORDER BY l.name"""
-        ))
+        result = await db.execute(text("SELECT l.* FROM layers l ORDER BY l.name"))
     else:
         result = await db.execute(text(
-            """SELECT l.*, u.display_name as owner_name FROM layers l
-               LEFT JOIN users u ON l.owner_id = u.id
-               WHERE l.public = TRUE OR l.owner_id = :uid ORDER BY l.name"""
+            "SELECT l.* FROM layers l WHERE l.public = TRUE OR l.owner_id = :uid ORDER BY l.name"
         ), {"uid": user["id"]})
-    return [dict(r) for r in result.mappings().all()]
+    layers = [dict(r) for r in result.mappings().all()]
+
+    # Accounts live in the system database. The owner's name used to come from a
+    # JOIN on a users table in this one, which is empty where it exists at all,
+    # so it was always null.
+    owner_ids = list({l["owner_id"] for l in layers if l.get("owner_id")})
+    names: dict = {}
+    if owner_ids:
+        try:
+            rows = await system_db.execute(
+                text("SELECT id, display_name, username FROM users WHERE id = ANY(:ids)"), {"ids": owner_ids}
+            )
+            names = {r[0]: (r[1] or r[2]) for r in rows.fetchall()}
+        except Exception:
+            names = {}
+    for layer in layers:
+        layer["owner_name"] = names.get(layer.get("owner_id"))
+    return layers
 
 
 @router.get("/{layer_id}")
@@ -165,7 +182,10 @@ async def upload_geojson(
     geom_type = "point"
     features = geojson_data.get("features", [])
     if features:
-        gt = features[0].get("geometry", {}).get("type", "").lower()
+        # The first feature with a geometry: a feature may legitimately have none,
+        # and .get("geometry", {}) returns None for an explicit null, not {}
+        first = next((f.get("geometry") for f in features if isinstance(f, dict) and f.get("geometry")), None) or {}
+        gt = str(first.get("type") or "").lower()
         if "polygon" in gt:
             geom_type = "polygon"
         elif "line" in gt:
@@ -251,6 +271,11 @@ class StoryLayerAdd(BaseModel):
 
 @router.post("/story/{story_id}")
 async def add_layer_to_story(story_id: int, req: StoryLayerAdd, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
+    await require_story_access(db, story_id, user, require_role="editor")
+    # A layer deleted in another tab is a 404 for this request, not a server error
+    exists = await db.execute(text("SELECT 1 FROM layers WHERE id = :id"), {"id": req.layer_id})
+    if not exists.fetchone():
+        raise HTTPException(status_code=404, detail="Layer non trovato")
     result = await db.execute(text(
         """INSERT INTO story_layers (story_id, layer_id, position, visible, opacity)
            VALUES (:sid, :lid, :pos, :vis, :opa)
@@ -262,8 +287,53 @@ async def add_layer_to_story(story_id: int, req: StoryLayerAdd, user: dict = Dep
     return {"id": sl_id}
 
 
+class StoryLayerUpdate(BaseModel):
+    custom_style: dict | None = None
+    visible: bool | None = None
+    opacity: float | None = None
+
+
+@router.put("/story/{story_id}/{layer_id}")
+async def update_story_layer(
+    story_id: int, layer_id: int, req: StoryLayerUpdate,
+    user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db),
+):
+    """Change how one story shows a layer, without touching the layer itself.
+
+    story_layers.custom_style has been read by the editor and the viewer all
+    along, but nothing could write it: a filter set on a layer lived in the
+    editor's memory and was gone on reload. This is where it is saved. An empty
+    custom_style clears it, and the layer goes back to its own style.
+    """
+    await require_story_access(db, story_id, user, require_role="editor")
+    sets = []
+    params = {"sid": story_id, "lid": layer_id}
+    sent = req.model_fields_set
+    if "custom_style" in sent:
+        sets.append("custom_style = CAST(:cs AS jsonb)")
+        params["cs"] = json.dumps(req.custom_style or {})
+    if "visible" in sent and req.visible is not None:
+        sets.append("visible = :vis")
+        params["vis"] = req.visible
+    if "opacity" in sent and req.opacity is not None:
+        sets.append("opacity = :opa")
+        params["opa"] = max(0.0, min(1.0, req.opacity))
+    if not sets:
+        raise HTTPException(status_code=400, detail="Nessun campo da aggiornare")
+    result = await db.execute(
+        text(f"UPDATE story_layers SET {', '.join(sets)} WHERE story_id = :sid AND layer_id = :lid RETURNING id"),
+        params,
+    )
+    if not result.fetchone():
+        raise HTTPException(status_code=404, detail="Layer non presente in questa storia")
+    await db.execute(text("UPDATE stories SET updated_at = NOW() WHERE id = :sid"), {"sid": story_id})
+    await db.commit()
+    return {"detail": "Layer della storia aggiornato"}
+
+
 @router.delete("/story/{story_id}/{layer_id}")
 async def remove_layer_from_story(story_id: int, layer_id: int, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
+    await require_story_access(db, story_id, user, require_role="editor")
     await db.execute(text("DELETE FROM story_layers WHERE story_id = :sid AND layer_id = :lid"), {"sid": story_id, "lid": layer_id})
     await db.commit()
     return {"detail": "Layer rimosso dalla storia"}

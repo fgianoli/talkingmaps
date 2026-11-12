@@ -8,30 +8,50 @@ const Cesium3D = {
     _entities: [],
     _active: false,
 
+    // Imagery and terrain that need no account. Cesium's own defaults come from
+    // Cesium ion, and the token bundled with the library is refused: without a
+    // personal token the globe used to be a black sphere on a field of stars.
+    _OPEN_IMAGERY: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    _OPEN_IMAGERY_CREDIT: 'Esri, Maxar, Earthstar Geographics',
+    _OPEN_TERRAIN: 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer',
+
+    _terrainReady: null,
+    _flightSeq: 0,
+
     /**
      * Initialize CesiumJS viewer
      * @param {string} containerId - DOM container ID
      * @param {object} opts - { ionToken, terrain, camera }
      */
     init(containerId, opts = {}) {
-        // Configure ion token if provided (for Cesium ion assets)
-        if (opts.ionToken) {
-            Cesium.Ion.defaultAccessToken = opts.ionToken;
-        }
+        // A token the author typed in is the only one worth using: the library
+        // always carries a default, so "is there a token" was always yes.
+        const ionToken = String(opts.ionToken || '').trim();
+        if (ionToken) Cesium.Ion.defaultAccessToken = ionToken;
 
-        // Only use world terrain if we have a valid Ion token
-        const hasToken = !!(opts.ionToken || Cesium.Ion.defaultAccessToken);
-        let terrainProvider;
+        let terrain;
         if (opts.terrain === false) {
-            terrainProvider = undefined;
-        } else if (hasToken) {
-            terrainProvider = Cesium.Terrain.fromWorldTerrain();
+            terrain = undefined;
+        } else if (ionToken) {
+            terrain = Cesium.Terrain.fromWorldTerrain();
         } else {
-            terrainProvider = undefined; // fallback: no terrain without token
+            terrain = new Cesium.Terrain(Cesium.ArcGISTiledElevationTerrainProvider.fromUrl(this._OPEN_TERRAIN));
         }
 
-        this._viewer = new Cesium.Viewer(containerId, {
-            terrain: terrainProvider,
+        // Flights wait for the terrain so they can aim at the ground, not at sea
+        // level underneath it. A terrain that fails to load must not hold them up.
+        this._terrainReady = new Promise(resolve => {
+            if (!terrain) { resolve(false); return; }
+            terrain.readyEvent.addEventListener(() => resolve(true));
+            terrain.errorEvent.addEventListener((err) => {
+                console.warn('Cesium terrain unavailable, using a smooth globe:', err?.message || err);
+                resolve(false);
+            });
+            setTimeout(() => resolve(false), 6000);
+        });
+
+        const viewerOpts = {
+            terrain,
             baseLayerPicker: false,
             geocoder: false,
             homeButton: false,
@@ -44,17 +64,26 @@ const Cesium3D = {
             infoBox: true,
             scene3DOnly: true,
             msaaSamples: 4,
-        });
+        };
+        if (!ionToken) {
+            viewerOpts.baseLayer = new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
+                url: this._OPEN_IMAGERY,
+                maximumLevel: 19,
+                credit: this._OPEN_IMAGERY_CREDIT,
+            }));
+        }
 
-        // Remove Cesium credits overlay (use custom attribution)
-        this._viewer.cesiumWidget.creditContainer.style.display = 'none';
+        this._viewer = new Cesium.Viewer(containerId, viewerOpts);
+
+        // The credits stay visible: they are the attribution the imagery and
+        // terrain providers ask for. viewer.css moves them clear of the slide card.
 
         // Enable depth testing against terrain
         this._viewer.scene.globe.depthTestAgainstTerrain = true;
 
         // Camera initial position
         if (opts.camera) {
-            this.flyTo(opts.camera);
+            this.flyTo({ ...opts.camera, duration: opts.camera.duration ?? 0 });
         }
 
         this._active = true;
@@ -65,22 +94,39 @@ const Cesium3D = {
     isActive() { return this._active; },
 
     destroy() {
+        this._flightSeq++;
         if (this._viewer) {
             this._viewer.destroy();
             this._viewer = null;
         }
         this._tilesets = [];
         this._entities = [];
+        this._terrainReady = null;
         this._active = false;
     },
 
     // ── Camera ───────────────────────────
+    /**
+     * Move the camera.
+     *
+     * With `target: [lng, lat]` the camera looks AT that point from `range` metres
+     * away, which is what a slide means by its map centre. `tilt` is the MapLibre
+     * pitch: degrees away from straight down, so 0 is a plan view and 60 looks
+     * towards the horizon. The point is placed on the terrain surface, otherwise a
+     * camera aimed at sea level under a 4000 m peak ends up inside the mountain.
+     *
+     * With `position: [lng, lat, height]` the camera is put AT that point, as
+     * before, and `pitch` is Cesium's own (negative looks down).
+     */
     flyTo(opts) {
         if (!this._viewer) return;
+        if (opts.target) { this._flyToTarget(opts); return; }
+
         const destination = opts.position
             ? Cesium.Cartesian3.fromDegrees(opts.position[0], opts.position[1], opts.position[2] || 1000)
             : Cesium.Cartesian3.fromDegrees(11.88, 45.41, 50000);
 
+        this._flightSeq++;
         this._viewer.camera.flyTo({
             destination,
             orientation: {
@@ -88,7 +134,39 @@ const Cesium3D = {
                 pitch: Cesium.Math.toRadians(opts.pitch || -45),
                 roll: 0,
             },
-            duration: opts.duration || 2,
+            duration: opts.duration ?? 2,
+        });
+    },
+
+    async _flyToTarget(opts) {
+        const seq = ++this._flightSeq;
+        const viewer = this._viewer;
+        const [lng, lat] = opts.target;
+        const tilt = Math.max(0, Math.min(85, Number(opts.tilt ?? 45)));
+
+        let height = 0;
+        try {
+            const hasTerrain = await this._terrainReady;
+            if (hasTerrain && this._viewer === viewer) {
+                const sampled = await Promise.race([
+                    Cesium.sampleTerrainMostDetailed(viewer.terrainProvider, [Cesium.Cartographic.fromDegrees(lng, lat)]),
+                    new Promise(resolve => setTimeout(() => resolve(null), 4000)),
+                ]);
+                if (sampled && isFinite(sampled[0]?.height)) height = sampled[0].height;
+            }
+        } catch { /* a smooth globe is still a globe */ }
+
+        // The reader may have moved on to another slide while the height was fetched
+        if (seq !== this._flightSeq || this._viewer !== viewer) return;
+
+        const sphere = new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(lng, lat, height), 0);
+        viewer.camera.flyToBoundingSphere(sphere, {
+            offset: new Cesium.HeadingPitchRange(
+                Cesium.Math.toRadians(opts.heading || 0),
+                Cesium.Math.toRadians(-(90 - tilt)),
+                Math.max(200, opts.range || 10000),
+            ),
+            duration: opts.duration ?? 2,
         });
     },
 
@@ -245,9 +323,10 @@ const Cesium3D = {
     syncFrom2D(mapState) {
         if (!this._viewer) return;
         this.flyTo({
-            position: [mapState.center.lng, mapState.center.lat, this._zoomToHeight(mapState.zoom)],
+            target: [mapState.center.lng, mapState.center.lat],
+            range: this._zoomToHeight(mapState.zoom),
             heading: mapState.bearing || 0,
-            pitch: -(mapState.pitch || 45),
+            tilt: mapState.pitch || 45,
         });
     },
 

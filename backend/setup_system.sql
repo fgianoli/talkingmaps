@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     active BOOLEAN NOT NULL DEFAULT TRUE,
     auth_provider VARCHAR(20) DEFAULT 'local',
     storage_used_mb NUMERIC(10,2) DEFAULT 0,
-    storage_limit_mb NUMERIC(10,2) DEFAULT 100,
+    storage_limit_mb NUMERIC(10,2),  -- NULL: follow the default_storage_limit_mb setting
     ai_settings JSONB DEFAULT '{}',
     cdse_settings JSONB DEFAULT '{}',
     created_at TIMESTAMP DEFAULT NOW(),

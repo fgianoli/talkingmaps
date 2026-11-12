@@ -1,9 +1,10 @@
 {
   "talkingmaps_version": "2.0",
   "demo_slug": "demo-linea-del-tempo",
+  "demo_version": 2,
   "story": {
-    "title": "Linea del tempo: animare un layer",
-    "description": "Dimostrazione della riproduzione temporale: un layer filtrato su un campo data che si accumula anno dopo anno.",
+    "title": "Linea del tempo: la sequenza sismica del Centro Italia",
+    "description": "86 terremoti di magnitudo 4 o superiore fra agosto 2016 e gennaio 2017, dal catalogo USGS, riprodotti giorno per giorno. Mostra la riproduzione temporale di un layer.",
     "theme": {},
     "settings": {
       "theme": "light",
@@ -11,56 +12,34 @@
     },
     "cover_image": "/img/demo/cover-linea-tempo.svg"
   },
-  "layers": [
-    {
-      "key": "rilevazioni",
-      "name": "Rilevazioni di esempio",
-      "description": "Punti generati per dimostrare la riproduzione temporale. Non sono misure reali.",
-      "layer_type": "geojson",
-      "public": true,
-      "style_config": {
-        "type": "circle",
-        "paint": {
-          "circle-radius": 8,
-          "circle-color": "#1b6b7a",
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.85
-        }
-      },
-      "source_config": {
-        "data": {"type":"FeatureCollection","features":[{"type":"Feature","properties":{"nome":"Torino","anno":2018},"geometry":{"type":"Point","coordinates":[7.6869,45.0703]}},{"type":"Feature","properties":{"nome":"Milano","anno":2018},"geometry":{"type":"Point","coordinates":[9.19,45.4642]}},{"type":"Feature","properties":{"nome":"Genova","anno":2019},"geometry":{"type":"Point","coordinates":[8.9463,44.4056]}},{"type":"Feature","properties":{"nome":"Venezia","anno":2019},"geometry":{"type":"Point","coordinates":[12.3155,45.4408]}},{"type":"Feature","properties":{"nome":"Bologna","anno":2020},"geometry":{"type":"Point","coordinates":[11.3426,44.4949]}},{"type":"Feature","properties":{"nome":"Firenze","anno":2020},"geometry":{"type":"Point","coordinates":[11.2558,43.7696]}},{"type":"Feature","properties":{"nome":"Perugia","anno":2021},"geometry":{"type":"Point","coordinates":[12.3888,43.1107]}},{"type":"Feature","properties":{"nome":"Roma","anno":2021},"geometry":{"type":"Point","coordinates":[12.4964,41.9028]}},{"type":"Feature","properties":{"nome":"Pescara","anno":2022},"geometry":{"type":"Point","coordinates":[14.2081,42.4643]}},{"type":"Feature","properties":{"nome":"Napoli","anno":2022},"geometry":{"type":"Point","coordinates":[14.2681,40.8518]}},{"type":"Feature","properties":{"nome":"Bari","anno":2023},"geometry":{"type":"Point","coordinates":[16.8719,41.1171]}},{"type":"Feature","properties":{"nome":"Cosenza","anno":2023},"geometry":{"type":"Point","coordinates":[16.2542,39.2983]}},{"type":"Feature","properties":{"nome":"Palermo","anno":2024},"geometry":{"type":"Point","coordinates":[13.3615,38.1157]}},{"type":"Feature","properties":{"nome":"Catania","anno":2024},"geometry":{"type":"Point","coordinates":[15.0873,37.5079]}},{"type":"Feature","properties":{"nome":"Cagliari","anno":2024},"geometry":{"type":"Point","coordinates":[9.1217,39.2238]}}]}
-      }
-    }
-  ],
   "slides": [
     {
       "layout": "cover",
-      "title": "Animare il tempo",
-      "narrative": "<h1>Animare il tempo</h1><p>Un layer con un campo data può essere riprodotto: le geometrie compaiono man mano che il cursore avanza, e il lettore vede il fenomeno costruirsi.</p><p><em>I punti di questa storia sono generati per la dimostrazione e non corrispondono a rilevazioni reali.</em></p>",
+      "title": "Cinque mesi di scosse",
       "position": 0,
+      "narrative": "<h1>Cinque mesi di scosse</h1><p>Il 24 agosto 2016 un terremoto colpisce Amatrice. Non è un evento isolato: è l'inizio di una sequenza che per cinque mesi si sposta lungo l'Appennino, fra Lazio, Umbria, Marche e Abruzzo.</p><p><em>I dati sono reali: 86 eventi di magnitudo 4 o superiore, dal catalogo dell'USGS (pubblico dominio). Ogni punto ha la sua data, e la mappa li fa comparire nell'ordine in cui sono avvenuti.</em></p>",
       "map_center": {
-        "lng": 12.5674,
-        "lat": 41.8719
+        "lng": 13.15,
+        "lat": 42.78
       },
-      "map_zoom": 5,
+      "map_zoom": 8.4,
       "style_overrides": {
         "transition": "reveal-words"
       }
     },
     {
       "layout": "side-left",
-      "title": "La riproduzione",
-      "narrative": "<h2>La riproduzione</h2><p>In basso compare la barra di riproduzione: play, pausa, cursore trascinabile e valore corrente. Parte da sola quando la slide entra in vista e si ferma alla fine, offrendo il riavvio.</p><p>Qui il campo è <code>anno</code> e l'intervallo va dal 2018 al 2024: uno passo per anno.</p>",
+      "title": "La sequenza, giorno per giorno",
       "position": 1,
+      "narrative": "<h2>La sequenza, giorno per giorno</h2><p>In basso c'è la barra di riproduzione: play, pausa, cursore trascinabile e data corrente. Parte da sola quando la slide entra in vista.</p><p>Guarda dove compaiono i punti. Ad agosto stanno a sud, intorno ad Amatrice. A fine ottobre la sequenza salta a nord, verso Visso e Norcia. A gennaio torna a sud, verso Campotosto.</p><p>Dimensione e colore seguono la magnitudo: è un solo campo del dataset, usato due volte.</p>",
       "map_center": {
-        "lng": 12.5674,
-        "lat": 41.8719
+        "lng": 13.15,
+        "lat": 42.78
       },
-      "map_zoom": 5,
+      "map_zoom": 8.8,
       "map_animation": "flyTo",
       "layer_visibility": {
-        "rilevazioni": {
+        "terremoti": {
           "visible": true,
           "opacity": 1
         }
@@ -68,36 +47,1694 @@
       "map_config": {
         "timeline": {
           "enabled": true,
-          "layer_key": "rilevazioni",
-          "date_field": "anno",
-          "start": "2018",
-          "end": "2024",
-          "speed": "medium"
+          "layer_key": "terremoti",
+          "date_field": "data",
+          "start": "2016-08-20",
+          "end": "2017-01-31",
+          "speed": "fast"
         }
       },
       "style_overrides": {
-        "transition": "fade"
+        "transition": "stagger"
       }
     },
     {
-      "layout": "full-map",
-      "title": "Il quadro completo",
-      "narrative": "",
+      "layout": "side-right",
+      "title": "24 agosto, Amatrice",
       "position": 2,
+      "narrative": "<h2>24 agosto, Amatrice</h2><p>Alle 01:36 UTC — le 3:36 del mattino in Italia — una scossa di magnitudo 6,2, a 4,4 km di profondità. Amatrice, Accumoli e Arquata del Tronto sono i comuni più colpiti: le vittime sono 299.</p><p>Il segnaposto è sull'epicentro registrato nel catalogo. Intorno ci sono le repliche dei giorni successivi.</p>",
       "map_center": {
-        "lng": 12.5674,
-        "lat": 41.8719
+        "lng": 13.1877,
+        "lat": 42.723
       },
-      "map_zoom": 5,
-      "map_animation": "easeTo",
+      "map_zoom": 10.6,
+      "map_animation": "cinematic",
       "layer_visibility": {
-        "rilevazioni": {
+        "terremoti": {
           "visible": true,
           "opacity": 1
         }
       },
       "style_overrides": {
         "transition": "fade"
+      },
+      "markers": [
+        {
+          "lng": 13.1877,
+          "lat": 42.723,
+          "title": "Magnitudo 6,2 — 24 agosto 2016",
+          "popup_content": "<p>5 km WNW of Accumoli. Ore 01:36 UTC, profondità 4.4 km.</p>",
+          "icon": "exclamation-triangle-fill|medium|circle",
+          "color": "#b30000"
+        }
+      ]
+    },
+    {
+      "layout": "side-left",
+      "title": "30 ottobre, Norcia",
+      "position": 3,
+      "narrative": "<h2>30 ottobre, Norcia</h2><p>Quattro giorni dopo le scosse di Visso (magnitudo 6,1, il 26 ottobre) arriva la più forte dell'intera sequenza: magnitudo 6,6, alle 06:40 UTC. È il terremoto più forte in Italia dal 1980.</p><p>A Norcia crolla la basilica di San Benedetto. Non ci sono vittime: dopo il 26 ottobre i centri storici erano già stati evacuati.</p>",
+      "map_center": {
+        "lng": 13.0961,
+        "lat": 42.8621
+      },
+      "map_zoom": 10.6,
+      "map_animation": "cinematic",
+      "layer_visibility": {
+        "terremoti": {
+          "visible": true,
+          "opacity": 1
+        }
+      },
+      "style_overrides": {
+        "transition": "fade"
+      },
+      "markers": [
+        {
+          "lng": 13.0961,
+          "lat": 42.8621,
+          "title": "Magnitudo 6,6 — 30 ottobre 2016",
+          "popup_content": "<p>5 km ESE of Preci. Ore 06:40 UTC, profondità 8 km.</p>",
+          "icon": "exclamation-triangle-fill|medium|circle",
+          "color": "#b30000"
+        }
+      ]
+    },
+    {
+      "layout": "text-only",
+      "title": "La sequenza in numeri",
+      "position": 4,
+      "narrative": "<h2>La sequenza in numeri</h2><p>Gli stessi punti, contati. Il grafico usa il campo <code>data</code> del layer: i picchi sono i tre momenti che la mappa ha appena mostrato — fine agosto, fine ottobre, metà gennaio.</p>",
+      "style_overrides": {
+        "transition": "stagger",
+        "card_style": "full-width",
+        "stats": {
+          "items": [
+            {
+              "value": 86,
+              "label": "Terremoti",
+              "prefix": "",
+              "suffix": "",
+              "decimals": 0,
+              "desc": "magnitudo 4 o superiore"
+            },
+            {
+              "value": 6.6,
+              "label": "Magnitudo massima",
+              "prefix": "",
+              "suffix": "",
+              "decimals": 1,
+              "desc": "Norcia, 30 ottobre 2016"
+            },
+            {
+              "value": 9,
+              "label": "Scosse forti",
+              "prefix": "",
+              "suffix": "",
+              "decimals": 0,
+              "desc": "magnitudo 5 o superiore"
+            },
+            {
+              "value": 150,
+              "label": "Giorni",
+              "prefix": "",
+              "suffix": "",
+              "decimals": 0,
+              "desc": "dalla prima all'ultima scossa"
+            }
+          ],
+          "columns": 4,
+          "duration": 1600
+        },
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "ago 2016",
+            "set 2016",
+            "ott 2016",
+            "nov 2016",
+            "dic 2016",
+            "gen 2017"
+          ],
+          "data": [
+            24,
+            4,
+            32,
+            11,
+            1,
+            14
+          ],
+          "options": {
+            "plugins": {
+              "legend": {
+                "display": false
+              },
+              "title": {
+                "display": true,
+                "text": "Terremoti di magnitudo ≥ 4 per mese"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "layout": "full-map",
+      "title": "Il quadro completo",
+      "position": 5,
+      "narrative": "",
+      "map_center": {
+        "lng": 13.15,
+        "lat": 42.78
+      },
+      "map_zoom": 9,
+      "map_animation": "easeTo",
+      "layer_visibility": {
+        "terremoti": {
+          "visible": true,
+          "opacity": 1
+        }
+      },
+      "style_overrides": {
+        "transition": "fade"
+      }
+    }
+  ],
+  "layers": [
+    {
+      "key": "terremoti",
+      "name": "Terremoti (magnitudo)",
+      "description": "Catalogo USGS (earthquake.usgs.gov), pubblico dominio. Eventi di magnitudo ≥ 4 fra il 20 agosto 2016 e il 31 gennaio 2017 nell'area 42,2–43,3° N, 12,6–13,8° E.",
+      "layer_type": "geojson",
+      "public": true,
+      "style_config": {
+        "type": "circle",
+        "paint": {
+          "circle-radius": [
+            "interpolate",
+            [
+              "linear"
+            ],
+            [
+              "get",
+              "magnitudo"
+            ],
+            4,
+            4,
+            5,
+            8,
+            6,
+            15,
+            6.6,
+            22
+          ],
+          "circle-color": [
+            "step",
+            [
+              "get",
+              "magnitudo"
+            ],
+            "#fdbb84",
+            4.5,
+            "#fc8d59",
+            5,
+            "#e34a33",
+            6,
+            "#b30000"
+          ],
+          "circle-opacity": 0.78,
+          "circle-stroke-width": 1,
+          "circle-stroke-color": "#ffffff"
+        }
+      },
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 6.2,
+                "luogo": "5 km WNW of Accumoli",
+                "data": "2016-08-24",
+                "ora_utc": "01:36",
+                "profondita_km": 4.4
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1877,
+                  42.723
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "4 km NE of Cittareale",
+                "data": "2016-08-24",
+                "ora_utc": "01:56",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1986,
+                  42.6404
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "4 km E of Norcia",
+                "data": "2016-08-24",
+                "ora_utc": "02:01",
+                "profondita_km": 7.8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1447,
+                  42.7856
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "1 km NNE of Amatrice",
+                "data": "2016-08-24",
+                "ora_utc": "02:05",
+                "profondita_km": 10.7
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.3022,
+                  42.6352
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "1 km ENE of Cittareale",
+                "data": "2016-08-24",
+                "ora_utc": "02:07",
+                "profondita_km": 2.8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1756,
+                  42.6243
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "6 km WSW of Accumoli",
+                "data": "2016-08-24",
+                "ora_utc": "02:19",
+                "profondita_km": 4.1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1667,
+                  42.6817
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.6,
+                "luogo": "5 km S of Castelsantangelo sul Nera",
+                "data": "2016-08-24",
+                "ora_utc": "02:33",
+                "profondita_km": 3.3
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1533,
+                  42.8413
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "7 km ESE of Norcia",
+                "data": "2016-08-24",
+                "ora_utc": "02:51",
+                "profondita_km": 7.2
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1812,
+                  42.7596
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "central Italy",
+                "data": "2016-08-24",
+                "ora_utc": "02:59",
+                "profondita_km": 6.9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1056,
+                  42.8104
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "4 km NW of Amatrice",
+                "data": "2016-08-24",
+                "ora_utc": "03:40",
+                "profondita_km": 6.1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2549,
+                  42.6522
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.5,
+                "luogo": "1 km WNW of Norcia",
+                "data": "2016-08-24",
+                "ora_utc": "04:06",
+                "profondita_km": 2.6
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0745,
+                  42.7959
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "3 km S of Visso",
+                "data": "2016-08-24",
+                "ora_utc": "11:50",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0834,
+                  42.8989
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "4 km ENE of Norcia",
+                "data": "2016-08-24",
+                "ora_utc": "14:02",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1462,
+                  42.7989
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "4 km NW of Accumoli",
+                "data": "2016-08-24",
+                "ora_utc": "17:46",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2082,
+                  42.7279
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "5 km NNE of Cittareale",
+                "data": "2016-08-24",
+                "ora_utc": "23:22",
+                "profondita_km": 5.1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1775,
+                  42.6589
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "6 km W of Arquata del Tronto",
+                "data": "2016-08-25",
+                "ora_utc": "03:17",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.214,
+                  42.7611
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "4 km WNW of Amatrice",
+                "data": "2016-08-25",
+                "ora_utc": "04:51",
+                "profondita_km": 9.5
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2478,
+                  42.6397
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "5 km NNE of Cittareale",
+                "data": "2016-08-25",
+                "ora_utc": "12:36",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1732,
+                  42.6654
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.8,
+                "luogo": "2 km S of Amatrice",
+                "data": "2016-08-26",
+                "ora_utc": "04:28",
+                "profondita_km": 11
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.29,
+                  42.6
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "5 km WNW of Balzo",
+                "data": "2016-08-27",
+                "ora_utc": "02:50",
+                "profondita_km": 4.5
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2683,
+                  42.8608
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "3 km S of Accumoli",
+                "data": "2016-08-28",
+                "ora_utc": "13:07",
+                "profondita_km": 11.7
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2488,
+                  42.6665
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "6 km E of Norcia",
+                "data": "2016-08-28",
+                "ora_utc": "15:55",
+                "profondita_km": 2.5
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1733,
+                  42.7975
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "4 km WSW of Castelsantangelo sul Nera",
+                "data": "2016-08-28",
+                "ora_utc": "16:42",
+                "profondita_km": 3.6
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.102,
+                  42.8814
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "central Italy",
+                "data": "2016-08-31",
+                "ora_utc": "18:12",
+                "profondita_km": 2.8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2213,
+                  42.8627
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "4 km N of Norcia",
+                "data": "2016-09-03",
+                "ora_utc": "01:34",
+                "profondita_km": 4.5
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0956,
+                  42.831
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "5 km ESE of Castelsantangelo sul Nera",
+                "data": "2016-09-03",
+                "ora_utc": "10:18",
+                "profondita_km": 9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.21,
+                  42.87
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "3 km ESE of Accumoli",
+                "data": "2016-09-11",
+                "ora_utc": "18:39",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.28,
+                  42.68
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "5 km WNW of Accumoli",
+                "data": "2016-09-19",
+                "ora_utc": "23:34",
+                "profondita_km": 6.9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1893,
+                  42.7166
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "4 km SW of Castelsantangelo sul Nera",
+                "data": "2016-10-04",
+                "ora_utc": "12:41",
+                "profondita_km": 9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.12,
+                  42.86
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "7 km E of Cascia",
+                "data": "2016-10-08",
+                "ora_utc": "18:11",
+                "profondita_km": 7.4
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1054,
+                  42.721
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "5 km ENE of Cascia",
+                "data": "2016-10-16",
+                "ora_utc": "09:32",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0769,
+                  42.737
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.5,
+                "luogo": "2 km SSE of Preci",
+                "data": "2016-10-26",
+                "ora_utc": "17:10",
+                "profondita_km": 6
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0528,
+                  42.858
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 6.1,
+                "luogo": "2 km NNW of Visso",
+                "data": "2016-10-26",
+                "ora_utc": "19:18",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0666,
+                  42.9564
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "2 km ENE of Preci",
+                "data": "2016-10-26",
+                "ora_utc": "19:43",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.07,
+                  42.89
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "3 km ESE of Preci",
+                "data": "2016-10-26",
+                "ora_utc": "21:24",
+                "profondita_km": 9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.08,
+                  42.87
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.7,
+                "luogo": "4 km WSW of Castelsantangelo sul Nera",
+                "data": "2016-10-26",
+                "ora_utc": "21:42",
+                "profondita_km": 6.7
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1025,
+                  42.872
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "5 km SSE of Valle e Castello",
+                "data": "2016-10-27",
+                "ora_utc": "00:21",
+                "profondita_km": 8.2
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.115,
+                  42.996
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "5 km S of Castelsantangelo sul Nera",
+                "data": "2016-10-27",
+                "ora_utc": "03:19",
+                "profondita_km": 9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.15,
+                  42.84
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "3 km NNE of Visso",
+                "data": "2016-10-27",
+                "ora_utc": "03:50",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0967,
+                  42.9578
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "4 km SSE of Preci",
+                "data": "2016-10-27",
+                "ora_utc": "08:21",
+                "profondita_km": 2.8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0553,
+                  42.8397
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "5 km N of Norcia",
+                "data": "2016-10-27",
+                "ora_utc": "17:22",
+                "profondita_km": 9
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1,
+                  42.84
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "2 km NNW of Castelsantangelo sul Nera",
+                "data": "2016-10-28",
+                "ora_utc": "19:56",
+                "profondita_km": 4.7
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1454,
+                  42.9105
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "2 km N of Norcia",
+                "data": "2016-10-29",
+                "ora_utc": "16:24",
+                "profondita_km": 11
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1,
+                  42.81
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 6.6,
+                "luogo": "5 km ESE of Preci",
+                "data": "2016-10-30",
+                "ora_utc": "06:40",
+                "profondita_km": 8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0961,
+                  42.8621
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "3 km NE of Cittareale",
+                "data": "2016-10-30",
+                "ora_utc": "07:00",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1929,
+                  42.6342
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "7 km NW of Accumoli",
+                "data": "2016-10-30",
+                "ora_utc": "07:01",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1695,
+                  42.7365
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "5 km NW of Norcia",
+                "data": "2016-10-30",
+                "ora_utc": "07:04",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.06,
+                  42.83
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "2 km ESE of Visso",
+                "data": "2016-10-30",
+                "ora_utc": "07:05",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1083,
+                  42.921
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.5,
+                "luogo": "3 km WSW of Accumoli",
+                "data": "2016-10-30",
+                "ora_utc": "07:07",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2009,
+                  42.6874
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "8 km W of Accumoli",
+                "data": "2016-10-30",
+                "ora_utc": "07:08",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.14,
+                  42.71
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "6 km WNW of Accumoli",
+                "data": "2016-10-30",
+                "ora_utc": "07:13",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1757,
+                  42.7282
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "5 km SW of Castelsantangelo sul Nera",
+                "data": "2016-10-30",
+                "ora_utc": "07:34",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1168,
+                  42.8556
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "6 km NNE of Poggiodomo",
+                "data": "2016-10-30",
+                "ora_utc": "08:36",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.9588,
+                  42.7652
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "4 km ESE of Camerino",
+                "data": "2016-10-30",
+                "ora_utc": "11:21",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1153,
+                  43.1228
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.5,
+                "luogo": "6 km SSW of Preci",
+                "data": "2016-10-30",
+                "ora_utc": "11:58",
+                "profondita_km": 6.1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0139,
+                  42.8209
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.7,
+                "luogo": "5 km SW of Preci",
+                "data": "2016-10-30",
+                "ora_utc": "12:07",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.999,
+                  42.839
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "central Italy",
+                "data": "2016-10-30",
+                "ora_utc": "13:34",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.122,
+                  42.802
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "4 km E of Norcia",
+                "data": "2016-10-30",
+                "ora_utc": "18:21",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.15,
+                  42.79
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "4 km N of Cascia",
+                "data": "2016-10-31",
+                "ora_utc": "03:27",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0057,
+                  42.7611
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "1 km ENE of Norcia",
+                "data": "2016-10-31",
+                "ora_utc": "06:17",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1105,
+                  42.7937
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.9,
+                "luogo": "3 km SSW of Pie' del Colle",
+                "data": "2016-11-01",
+                "ora_utc": "07:56",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.16,
+                  43
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "5 km E of Cerreto di Spoleto",
+                "data": "2016-11-01",
+                "ora_utc": "19:03",
+                "profondita_km": 8.6
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.9874,
+                  42.8236
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "2 km E of Preci",
+                "data": "2016-11-02",
+                "ora_utc": "19:37",
+                "profondita_km": 8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.07,
+                  42.88
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.8,
+                "luogo": "2 km W of Pieve Torina",
+                "data": "2016-11-03",
+                "ora_utc": "00:35",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.0143,
+                  43.0383
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4,
+                "luogo": "6 km NW of Accumoli",
+                "data": "2016-11-05",
+                "ora_utc": "21:29",
+                "profondita_km": 8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.19,
+                  42.73
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "0 km SW of Castelsantangelo sul Nera",
+                "data": "2016-11-07",
+                "ora_utc": "18:56",
+                "profondita_km": 13
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.15,
+                  42.89
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "4 km NW of Accumoli",
+                "data": "2016-11-12",
+                "ora_utc": "14:43",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.21,
+                  42.72
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "3 km E of Norcia",
+                "data": "2016-11-12",
+                "ora_utc": "22:32",
+                "profondita_km": 9.8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.139,
+                  42.796
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "6 km SW of Castelsantangelo sul Nera",
+                "data": "2016-11-14",
+                "ora_utc": "01:33",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1055,
+                  42.8522
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "5 km N of Castelsantangelo sul Nera",
+                "data": "2016-11-14",
+                "ora_utc": "19:49",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.15,
+                  42.94
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.4,
+                "luogo": "3 km N of Montereale",
+                "data": "2016-11-29",
+                "ora_utc": "16:14",
+                "profondita_km": 4.4
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.247,
+                  42.5589
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "3 km W of Castelsantangelo sul Nera",
+                "data": "2016-12-11",
+                "ora_utc": "12:54",
+                "profondita_km": 8
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.11,
+                  42.9
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "1 km W of San Giacomo",
+                "data": "2017-01-02",
+                "ora_utc": "03:36",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.7351,
+                  42.7941
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.3,
+                "luogo": "4 km SW of Accumoli",
+                "data": "2017-01-18",
+                "ora_utc": "09:25",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2099,
+                  42.6598
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.7,
+                "luogo": "5 km ESE of Cittareale",
+                "data": "2017-01-18",
+                "ora_utc": "10:14",
+                "profondita_km": 7
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2268,
+                  42.6012
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.7,
+                "luogo": "4 km WNW of Campotosto",
+                "data": "2017-01-18",
+                "ora_utc": "10:15",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.3175,
+                  42.583
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.6,
+                "luogo": "1 km WNW of Montereale",
+                "data": "2017-01-18",
+                "ora_utc": "10:16",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2341,
+                  42.5275
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "3 km ENE of Cittareale",
+                "data": "2017-01-18",
+                "ora_utc": "10:24",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2034,
+                  42.6241
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.6,
+                "luogo": "4 km SE of Cittareale",
+                "data": "2017-01-18",
+                "ora_utc": "10:25",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1904,
+                  42.5855
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "3 km NNW of Montereale",
+                "data": "2017-01-18",
+                "ora_utc": "10:39",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2266,
+                  42.5493
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "7 km WSW of Arquata del Tronto",
+                "data": "2017-01-18",
+                "ora_utc": "11:07",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2089,
+                  42.759
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "4 km SW of Accumoli",
+                "data": "2017-01-18",
+                "ora_utc": "12:01",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2117,
+                  42.6587
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 5.2,
+                "luogo": "3 km N of Montereale",
+                "data": "2017-01-18",
+                "ora_utc": "13:33",
+                "profondita_km": 7.4
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2487,
+                  42.5581
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.3,
+                "luogo": "3 km S of Amatrice",
+                "data": "2017-01-18",
+                "ora_utc": "15:16",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.2915,
+                  42.5921
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.2,
+                "luogo": "5 km SW of Accumoli",
+                "data": "2017-01-18",
+                "ora_utc": "19:32",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1941,
+                  42.6614
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "magnitudo": 4.1,
+                "luogo": "9 km E of Cascia",
+                "data": "2017-01-21",
+                "ora_utc": "09:35",
+                "profondita_km": 10
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  13.1276,
+                  42.7079
+                ]
+              }
+            }
+          ]
+        }
       }
     }
   ]

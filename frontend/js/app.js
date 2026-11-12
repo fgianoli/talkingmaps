@@ -258,7 +258,21 @@ const App = {
             el.style.display = user?.role === 'admin' ? '' : 'none';
         });
 
-        this.showPanel('dashboard');
+        // A reload while editing comes back to the editor. This used to show the
+        // dashboard unconditionally, on top of an editor that the #/edit/N hash had
+        // already started loading: that one was torn down mid-load and then drew
+        // itself into a hidden panel.
+        const editing = window.location.hash.match(/^#\/edit\/(\d+)/);
+        if (editing) StoryEditor.load(parseInt(editing[1]));
+        else this.showPanel('dashboard');
+
+        // A reader who logged in from a story, to contribute to it, goes back to it
+        let returnTo = null;
+        try {
+            returnTo = sessionStorage.getItem('tm_return_to_story');
+            sessionStorage.removeItem('tm_return_to_story');
+        } catch { /* private mode */ }
+        if (returnTo && /^\d+$/.test(returnTo)) this._viewPublicStory(parseInt(returnTo));
     },
 
     showPanel(name) {
@@ -408,7 +422,8 @@ const App = {
         const hash = window.location.hash;
         if (hash.startsWith('#/edit/')) {
             const id = parseInt(hash.replace('#/edit/', ''));
-            if (id) StoryEditor.load(id);
+            // The editor is for signed-in authors; showApp() opens it at start-up
+            if (id && Api.isLoggedIn() && !document.getElementById('app').classList.contains('d-none')) StoryEditor.load(id);
         } else if (hash.startsWith('#/view/')) {
             const id = parseInt(hash.replace('#/view/', ''));
             if (id) this._viewPublicStory(id);
@@ -861,6 +876,11 @@ const App = {
             });
 
             modal.show();
+            // Three dialogs pass onReady to wire their own controls, and nothing
+            // ever called it: their buttons did nothing.
+            if (typeof opts.onReady === 'function') {
+                try { opts.onReady(el); } catch (err) { console.error('modal onReady failed:', err); }
+            }
             setTimeout(() => el.querySelector('input, textarea, select')?.focus(), 300);
         });
     },

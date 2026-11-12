@@ -26,6 +26,10 @@ const TmImageCompare = {
         widget.className = 'tm-imgcmp';
         widget.style.setProperty('--tm-imgcmp-pos', start + '%');
         if (config.aspect) widget.style.aspectRatio = config.aspect;
+        // The same ratio as a number, so the stylesheet can keep the widget inside
+        // the screen: a tall pair in a full-width card ran well past the bottom.
+        const [ratioW, ratioH] = String(config.aspect || '16/9').split('/').map(Number);
+        if (ratioW > 0 && ratioH > 0) widget.style.setProperty('--tm-imgcmp-ratio', String(ratioW / ratioH));
 
         const beforeImg = document.createElement('img');
         beforeImg.className = 'tm-imgcmp-img';
