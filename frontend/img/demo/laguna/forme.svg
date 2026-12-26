@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-label="Sezione schematica con canale, bassofondo, velma, barena, ghebo e chiaro rispetto ai livelli di marea" font-family="Arial, Helvetica, sans-serif">
+<rect width="1000" height="400" fill="#F3F0E8"/>
+<rect x="0" y="152" width="1000" height="248" fill="#9CC9D6"/>
+<rect x="0" y="112" width="1000" height="40" fill="#CFE5EA"/>
+<path d="M0,300 C40,300 60,372 110,372 C160,372 170,240 205,236 L375,226 C400,224 410,200 440,190 L520,172 C540,168 548,128 566,127 L652,126 L660,120 L668,126 C676,150 684,182 692,182 C700,182 708,150 716,126 L724,120 L732,126 L806,127 C816,128 822,143 834,143 L876,143 C888,143 894,128 904,127 L1000,126 L1000,400 L0,400 Z" fill="#8A6E4B"/>
+<path d="M812,133 L898,133 C890,143 884,143 876,143 L834,143 C826,143 820,140 812,133 Z" fill="#9CC9D6"/>
+<path d="M575,126 l-3,-11 M575,126 l0,-14 M575,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M590,126 l-3,-11 M590,126 l0,-14 M590,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M606,126 l-3,-11 M606,126 l0,-14 M606,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M622,126 l-3,-11 M622,126 l0,-14 M622,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M638,126 l-3,-11 M638,126 l0,-14 M638,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M742,126 l-3,-11 M742,126 l0,-14 M742,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M758,126 l-3,-11 M758,126 l0,-14 M758,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M774,126 l-3,-11 M774,126 l0,-14 M774,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M790,126 l-3,-11 M790,126 l0,-14 M790,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M918,126 l-3,-11 M918,126 l0,-14 M918,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M936,126 l-3,-11 M936,126 l0,-14 M936,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M954,126 l-3,-11 M954,126 l0,-14 M954,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M972,126 l-3,-11 M972,126 l0,-14 M972,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<path d="M990,126 l-3,-11 M990,126 l0,-14 M990,126 l3,-11" stroke="#5E7F3A" stroke-width="2" fill="none"/>
+<line x1="0" x2="1000" y1="112" y2="112" stroke="#1F4E63" stroke-width="1.5" stroke-dasharray="8 6"/>
+<text x="8" y="106" font-size="17" fill="#1F4E63">Alta marea</text>
+<line x1="0" x2="1000" y1="152" y2="152" stroke="#1F4E63" stroke-width="1.5" stroke-dasharray="8 6"/>
+<text x="8" y="146" font-size="17" fill="#1F4E63">Medio mare</text>
+<line x1="0" x2="1000" y1="192" y2="192" stroke="#1F4E63" stroke-width="1.5" stroke-dasharray="8 6"/>
+<text x="8" y="186" font-size="17" fill="#1F4E63">Bassa marea</text>
+<text x="108" y="345" font-size="22" font-weight="700" text-anchor="middle" fill="#FFFFFF">Canale</text>
+<text x="292" y="268" font-size="22" font-weight="700" text-anchor="middle" fill="#0E2A33" stroke="#F3F0E8" stroke-width="4" paint-order="stroke">Bassofondo</text>
+<text x="468" y="222" font-size="22" font-weight="700" text-anchor="middle" fill="#0E2A33" stroke="#F3F0E8" stroke-width="4" paint-order="stroke">Velma</text>
+<text x="604" y="92" font-size="22" font-weight="700" text-anchor="middle" fill="#0E2A33">Barena</text>
+<text x="692" y="222" font-size="22" font-weight="700" text-anchor="middle" fill="#0E2A33" stroke="#F3F0E8" stroke-width="4" paint-order="stroke">Ghebo</text>
+<text x="855" y="180" font-size="22" font-weight="700" text-anchor="middle" fill="#0E2A33">Chiaro</text>
+</svg>

@@ -1,0 +1,5592 @@
+{
+  "talkingmaps_version": "2.0",
+  "demo_slug": "demo-laguna-di-venezia",
+  "demo_version": 1,
+  "story": {
+    "title": "Geomorfologia della laguna di Venezia",
+    "description": "Quattordici capitoli su forme, processi e trasformazioni della laguna, con dati Sentinel, Landsat, Copernicus Marine ed EMODnet. Mostra i raster PMTiles, il confronto a tendina tra due layer, le legende scritte dall’autore, l’inquadratura per estensione, grafici e numeri animati.",
+    "theme": {},
+    "settings": {
+      "theme": "light",
+      "navigation_mode": "guided"
+    },
+    "cover_image": "/img/demo/laguna/copertina.jpg"
+  },
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "Geomorfologia della laguna di Venezia",
+      "narrative": "<h1>Geomorfologia della laguna di Venezia</h1><p>Forme, processi e trasformazioni viste da Sentinel e Landsat</p><p><em>Sentinel-2 in colori naturali, 22 maggio 2026, acqua bassa.</em></p>",
+      "style_overrides": {
+        "transition": "reveal-words",
+        "chapter": "Inquadramento"
+      },
+      "background_media": "/img/demo/laguna/copertina.jpg",
+      "background_opacity": 0.55,
+      "position": 0
+    },
+    {
+      "layout": "side-left",
+      "title": "Una laguna microtidale chiusa da un cordone di lidi",
+      "narrative": "<h2>Una laguna microtidale chiusa da un cordone di lidi</h2><p>Circa 550 km² tra il margine della bassa pianura veneta e l’Adriatico, lunga una cinquantina di chilometri e larga una decina.</p><p>Tre bocche di porto scambiano acqua e sedimenti con il mare. In sizigia l’escursione di marea è di circa 1 m.</p><p><small><strong>Fonte.</strong> Dati da Madricardo et al. 2019 e Carniello et al. 2013. Immagine Sentinel-2, 22 maggio 2026. Contiene dati Copernicus modificati 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>La scena è del 22 maggio 2026, ore 10:18 UTC. Tra le 49 scene limpide usate più avanti è quella con la maggiore superficie intertidale scoperta. Davanti alla bocca di Lido si vede il pennacchio torbido in uscita.</small></p><p><small>Le superfici variano tra gli autori a seconda di come si trattano valli da pesca, isole e barene artificiali. Il nord è in alto in tutte le mappe.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Inquadramento",
+        "stats": {
+          "items": [
+            {
+              "value": 1.0,
+              "label": "profondità media dei bassifondi",
+              "prefix": "~",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 15.0,
+              "label": "nei canali più profondi",
+              "prefix": ">",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 70.0,
+              "label": "di barene secondo Madricardo et al.",
+              "prefix": "",
+              "suffix": " km²",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 2,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": true,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": true,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": true,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 1
+    },
+    {
+      "layout": "text-only",
+      "title": "Pochi decimetri di quota separano una forma dall’altra",
+      "narrative": "<h2>Pochi decimetri di quota separano una forma dall’altra</h2><p>Tutta la morfologia lagunare sta in un intervallo verticale di circa due metri, canali esclusi. Venti o trenta centimetri di livello relativo bastano a cambiare la classe di una superficie.</p><figure><img src=\"/img/demo/laguna/forme.svg\" alt=\"Sezione schematica della laguna con canale, bassofondo, velma, barena, ghebo e chiaro rispetto ai livelli di marea\" style=\"width:100%\"><figcaption><small>Schema non in scala, quote verticali esagerate.</small></figcaption></figure><ul><li><strong>Canali.</strong> Vie principali della marea, da pochi metri a oltre 15 m.</li><li><strong>Bassifondi.</strong> Quasi sempre sommersi, attorno a 1 m di profondità.</li><li><strong>Velme.</strong> Fanghi appena sotto il medio mare, scoperti in bassa marea.</li><li><strong>Barene.</strong> Piane vegetate da alofite, sommerse solo dalle maree più alte.</li><li><strong>Ghebi e chiari.</strong> Canaletti con argini naturali sotto i 20 cm e stagni salmastri.</li></ul><p><small><strong>Fonte.</strong> Definizioni da Bondesan 2017 e Carniello et al. 2013.</small></p><details><summary>Come è stato fatto</summary><p><small>Lo schema non è in scala e ha le quote verticali esagerate.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Le forme",
+        "card_style": "full-width"
+      },
+      "position": 2
+    },
+    {
+      "layout": "side-right",
+      "title": "Fondali bassi incisi da pochi canali profondi",
+      "narrative": "<h2>Fondali bassi incisi da pochi canali profondi</h2><p>I canali naturali si aprono a ventaglio dalle tre bocche. Il tracciato rettilineo a ovest è invece artificiale, il canale Malamocco-Marghera.</p><p>Il bacino centro-meridionale è oggi nettamente più profondo di quello settentrionale.</p><blockquote><strong>Limite.</strong> Nella laguna nord e nelle valli da pesca il DTM EMODnet ha un valore quasi costante. Lì la classe 0–1 m non va letta come un rilievo di dettaglio.</blockquote><p><small><strong>Fonte.</strong> EMODnet Bathymetry DTM, circa 115 m. Maschera d’acqua da Sentinel-2.</small></p><details><summary>Come è stato fatto</summary><p><small>Le sei classi di profondità sono mostrate solo dove Sentinel-2 vede acqua.</small></p><p><small>Per analisi fini servono i rilievi multibeam CNR-ISMAR o quelli del Provveditorato. Le fosse alle bocche superano le classi mostrate, Bondesan riporta circa 50 m a Malamocco.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Batimetria",
+        "legend": {
+          "title": "Profondità",
+          "items": [
+            {
+              "label": "0–1 m",
+              "color": "#E3F1EC",
+              "type": "fill"
+            },
+            {
+              "label": "1–2 m",
+              "color": "#B2DCD8",
+              "type": "fill"
+            },
+            {
+              "label": "2–5 m",
+              "color": "#74B9C4",
+              "type": "fill"
+            },
+            {
+              "label": "5–10 m",
+              "color": "#3F8CAD",
+              "type": "fill"
+            },
+            {
+              "label": "10–15 m",
+              "color": "#235E8C",
+              "type": "fill"
+            },
+            {
+              "label": "oltre 15 m",
+              "color": "#122F5C",
+              "type": "fill"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": true,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": true,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 3
+    },
+    {
+      "layout": "side-left",
+      "title": "Le barene della laguna nord",
+      "narrative": "<h2>Le barene della laguna nord</h2><p>In falso colore la vegetazione appare rossa. Le barene, coperte di alofite, hanno un rosso bruno e spento, i campi e i litorali un rosso acceso.</p><p>Seguono i canali principali, dove la corrente deposita più sedimento. I toni grigio-azzurri chiari ai loro margini sono velme scoperte dalla bassa marea.</p><p>È il settore che conserva meglio l’assetto naturale, con meandri a marea e reti di ghebi ancora leggibili.</p><p><small><strong>Fonte.</strong> Sentinel-2, bande B8-B4-B3, 22 maggio 2026, acqua bassa.</small></p><details><summary>Come è stato fatto</summary><p><small>Il falso colore usa infrarosso vicino, rosso e verde. La distinzione tra barena e velma è affidabile solo su scene in bassa marea.</small></p><p><small>Il dettaglio è l’area tra Burano e il litorale del Cavallino, un riquadro di circa 5 km. Si vedono bene le velme chiare tra le barene brune.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Barene e ghebi",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.4564,
+        "lat": 45.5062
+      },
+      "map_zoom": 11.42,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.3634,
+          45.4451,
+          12.5494,
+          45.5673
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": true,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": true,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 4
+    },
+    {
+      "layout": "side-right",
+      "title": "Canali e ghebi disegnano la barena",
+      "narrative": "<h2>Canali e ghebi disegnano la barena</h2><p>Il canale a marea migra lateralmente come un fiume, ma con corrente che si inverte due volte al giorno.</p><p>Dai canali maggiori partono i ghebi, sempre più stretti verso l’interno. Durante la sommersione distribuiscono acqua e sedimento sulla piana.</p><p>Il sedimento si ferma soprattutto vicino alle sponde. Nascono così piccoli argini rilevati e, più all’interno, conche dove si formano i chiari.</p><p>A 10 m Sentinel-2 risolve i canali e i ghebi maggiori. Quelli larghi pochi metri richiedono foto aeree o drone.</p><p><small><strong>Fonte.</strong> Sentinel-2, bande B8-B4-B3, 22 maggio 2026, acqua bassa.</small></p><details><summary>Come è stato fatto</summary><p><small>Il falso colore usa infrarosso vicino, rosso e verde. La distinzione tra barena e velma è affidabile solo su scene in bassa marea.</small></p><p><small>Il dettaglio è l’area tra Burano e il litorale del Cavallino, un riquadro di circa 5 km. Si vedono bene le velme chiare tra le barene brune.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Barene e ghebi",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.4526,
+        "lat": 45.48655
+      },
+      "map_zoom": 12.8,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.4193,
+          45.4631,
+          12.4859,
+          45.51
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 5
+    },
+    {
+      "layout": "side-left",
+      "title": "La stessa laguna con acqua bassa e con acqua alta",
+      "narrative": "<h2>La stessa laguna con acqua bassa e con acqua alta</h2><p>Sposta la tendina per passare dal 22 maggio al 29 settembre 2026.</p><p>Le barene più alte restano emerse in entrambe le scene, mentre le velme che le collegano spariscono. Una sola immagine può quindi sovrastimare o sottostimare l’estensione delle superfici emerse.</p><blockquote><strong>Limite.</strong> Le quote di marea non sono associate alle scene. «Bassa» e «alta» derivano dalla superficie bagnata.</blockquote><p><small><strong>Fonte.</strong> Sentinel-2, bande B8-B4-B3, laguna centro-meridionale, riquadro largo 9 km.</small></p><details><summary>Come è stato fatto</summary><p><small>Le due date sono la scena con meno acqua e una di quelle con più acqua tra le 49 analizzate, ordinate in base alla superficie bagnata nella fascia intertidale.</small></p><p><small>La quota al mareografo di Punta della Salute non è stata associata alle scene e andrebbe aggiunta per un uso quantitativo.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Acqua bassa e acqua alta",
+        "compare": {
+          "enabled": true,
+          "mode": "swipe",
+          "left_label": "22 maggio 2026, acqua bassa",
+          "right_label": "29 settembre 2026, acqua più alta",
+          "layer_visibility": {
+            "s2_naturale": {
+              "visible": true,
+              "opacity": 1
+            },
+            "s2_falso_alta": {
+              "visible": true,
+              "opacity": 1
+            }
+          }
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.22885,
+        "lat": 45.33285
+      },
+      "map_zoom": 11.96,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.1692,
+          45.2908,
+          12.2885,
+          45.3749
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 6
+    },
+    {
+      "layout": "side-right",
+      "title": "Quanto spesso c’è acqua, in 49 passaggi Sentinel-2",
+      "narrative": "<h2>Quanto spesso c’è acqua, in 49 passaggi Sentinel-2</h2><p>Ogni pixel è classificato come acqua o superficie emersa con l’indice MNDWI. La frequenza rivela la fascia intertidale, invisibile in una singola data.</p><p>La fascia variabile si concentra in due aree, le barene della laguna nord e l’arco che chiude a ovest la laguna centrale e sud.</p><p><small><strong>Fonte.</strong> Elaborazione su 49 scene Sentinel-2 L2A, 2022–2026, a 20 m. Sentinel-1 RTC, orbita discendente 95, media di 10 date, 3 agosto – 26 settembre 2025.</small></p><details><summary>Come è stato fatto</summary><p><small>Tutte le scene Sentinel-2 sono alle 10:18 UTC, quindi il campionamento della marea non è uniforme e la frequenza non equivale a un idroperiodo. Le valli da pesca sono regolate artificialmente e non seguono la marea. Una scena del marzo 2025 è stata scartata per un problema di offset radiometrico.</small></p><p><small>Il radar è un composito RGB con VV, VH e rapporto VV/VH in decibel. I colori di legenda sono indicativi.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Frequenza d’acqua e radar",
+        "legend": {
+          "title": "Scene con acqua",
+          "items": [
+            {
+              "label": "5–25%, quasi sempre emerso",
+              "color": "#B8431F",
+              "type": "fill"
+            },
+            {
+              "label": "25–50%",
+              "color": "#E8853A",
+              "type": "fill"
+            },
+            {
+              "label": "50–75%",
+              "color": "#F4C95D",
+              "type": "fill"
+            },
+            {
+              "label": "75–95%, scoperto di rado",
+              "color": "#8CC7BE",
+              "type": "fill"
+            },
+            {
+              "label": "oltre 95%, acqua permanente",
+              "color": "#1F4E63",
+              "type": "fill"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": true,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": true,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": true,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 7
+    },
+    {
+      "layout": "side-left",
+      "title": "Il radar separa acqua, barene e argini anche con le nuvole",
+      "narrative": "<h2>Il radar separa acqua, barene e argini anche con le nuvole</h2><p>L’acqua calma riflette il segnale lontano dal sensore e appare scura. La vegetazione delle barene lo diffonde in tutte le direzioni e risulta verde.</p><p>La media di dieci passaggi attenua lo speckle e fa emergere gli argini delle valli da pesca, sottili ma molto netti.</p><p>Città, impianti e navi in rada danno i ritorni più forti.</p><p><small><strong>Fonte.</strong> Elaborazione su 49 scene Sentinel-2 L2A, 2022–2026, a 20 m. Sentinel-1 RTC, orbita discendente 95, media di 10 date, 3 agosto – 26 settembre 2025.</small></p><details><summary>Come è stato fatto</summary><p><small>Tutte le scene Sentinel-2 sono alle 10:18 UTC, quindi il campionamento della marea non è uniforme e la frequenza non equivale a un idroperiodo. Le valli da pesca sono regolate artificialmente e non seguono la marea. Una scena del marzo 2025 è stata scartata per un problema di offset radiometrico.</small></p><p><small>Il radar è un composito RGB con VV, VH e rapporto VV/VH in decibel. I colori di legenda sono indicativi.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Frequenza d’acqua e radar",
+        "legend": {
+          "title": "Colori indicativi",
+          "items": [
+            {
+              "label": "Suolo e vegetazione",
+              "color": "#B5CC52",
+              "type": "fill"
+            },
+            {
+              "label": "Edificato",
+              "color": "#F4F58A",
+              "type": "fill"
+            },
+            {
+              "label": "Acqua",
+              "color": "#2B1466",
+              "type": "fill"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": true,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [
+        {
+          "lng": 12.165,
+          "lat": 45.335,
+          "title": "Valli da pesca",
+          "icon": "geo-alt-fill|small|circle",
+          "color": "#B8431F"
+        },
+        {
+          "lng": 12.46,
+          "lat": 45.365,
+          "title": "Navi in rada",
+          "icon": "geo-alt-fill|small|circle",
+          "color": "#B8431F"
+        }
+      ],
+      "position": 8
+    },
+    {
+      "layout": "side-right",
+      "title": "Una laguna di circa seimila anni su una pianura glaciale",
+      "narrative": "<h2>Una laguna di circa seimila anni su una pianura glaciale</h2><p>Il caranto oggi è a 4–7 m sotto il livello del mare. Segna il limite tra Pleistocene e Olocene. Sopra ci sono pochi metri di sedimenti lagunari, sui quali poggia tutta la morfologia attuale.</p><ul><li><strong>Ultimo glaciale.</strong> L’area è pianura alluvionale. In cima ai depositi si forma il caranto, un paleosuolo compatto con noduli carbonatici.</li><li><strong>7–6 mila anni fa.</strong> Il mare in risalita sommerge la pianura, prima nel bacino nord (circa 6,8 ka) e poi in quello sud (circa 6 ka).</li><li><strong>5,5–4,7 mila.</strong> Si depositano i sedimenti lagunari più antichi sotto Venezia. Da qui il bacino si sviluppa gradualmente.</li><li><strong>3–2,5 mila.</strong> Gli apporti fluviali fanno avanzare la costa, a nord con il Piave e a sud verso l’allineamento di Chioggia.</li></ul><p><small><strong>Fonte.</strong> Bondesan 2017, D’Alpaos 2010. Età in migliaia di anni dal presente. Immagine Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Le date variano da settore a settore e tra gli autori. Sui margini lagunari i depositi paralici sono di uno o due millenni più antichi di quelli sotto la città.</small></p><p><small>Le etichette sulla mappa indicano le foci attuali, tutte esterne alla laguna.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Origine e fiumi",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 9
+    },
+    {
+      "layout": "side-left",
+      "title": "La Serenissima allontana i fiumi",
+      "narrative": "<h2>La Serenissima allontana i fiumi</h2><p>Per evitare l’interramento, tra XV e XVII secolo i principali immissari vengono portati a sfociare in mare.</p><p><strong>Brenta e Bacchiglione.</strong> Spostati verso Brondolo dal Cinquecento, Taglio Novissimo nel 1610. Uscita definitiva del Brenta a fine Ottocento.</p><p><strong>Piave.</strong> Deviato tra 1664 e 1682, la foce si stabilisce a Cortellazzo.</p><p><strong>Sile.</strong> Dal 1683 scorre nel vecchio alveo del Piave.</p><p>Si ferma l’interramento, ma anche l’apporto di sedimento alle barene.</p><p><small><strong>Fonte.</strong> Bondesan 2017, D’Alpaos 2010. Età in migliaia di anni dal presente. Immagine Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Le date variano da settore a settore e tra gli autori. Sui margini lagunari i depositi paralici sono di uno o due millenni più antichi di quelli sotto la città.</small></p><p><small>Le etichette sulla mappa indicano le foci attuali, tutte esterne alla laguna.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Origine e fiumi",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.3986,
+        "lat": 45.36335
+      },
+      "map_zoom": 9.17,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          11.9613,
+          45.0723,
+          12.8359,
+          45.6544
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": true,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": true,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 10
+    },
+    {
+      "layout": "side-right",
+      "title": "I moli concentrano la corrente e approfondiscono le bocche",
+      "narrative": "<h2>I moli concentrano la corrente e approfondiscono le bocche</h2><h3>Lido</h3><p>Unisce tre bocche storiche in una sola.</p><p><small><strong>Fonte.</strong> Muraca 1982, Bondesan 2017, Carniello et al. 2013, Madricardo et al. 2019. Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Gli archi davanti ai moli sono le lunate costruite tra 2005 e 2011 con il MOSE. Al Lido si vede anche l’isola artificiale tra le due schiere di paratoie.</small></p><p><small>I moli hanno reso le bocche più efficienti nell’espellere sedimento, che finisce troppo al largo per rientrare.</small></p><p><small>Il canale Malamocco-Marghera corre lungo il margine occidentale della laguna centrale e poi piega verso la bocca di Malamocco.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Le bocche e il canale",
+        "stats": {
+          "items": [
+            {
+              "value": 900.0,
+              "label": "di larghezza, moli del 1882–1910",
+              "prefix": "",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.41895,
+        "lat": 45.43805
+      },
+      "map_zoom": 12.45,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.3764,
+          45.4081,
+          12.4615,
+          45.468
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 11
+    },
+    {
+      "layout": "side-left",
+      "title": "Malamocco",
+      "narrative": "<h2>Malamocco</h2><p>È la più profonda, con una fossa di circa 50 m.</p><p><small><strong>Fonte.</strong> Muraca 1982, Bondesan 2017, Carniello et al. 2013, Madricardo et al. 2019. Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Gli archi davanti ai moli sono le lunate costruite tra 2005 e 2011 con il MOSE. Al Lido si vede anche l’isola artificiale tra le due schiere di paratoie.</small></p><p><small>I moli hanno reso le bocche più efficienti nell’espellere sedimento, che finisce troppo al largo per rientrare.</small></p><p><small>Il canale Malamocco-Marghera corre lungo il margine occidentale della laguna centrale e poi piega verso la bocca di Malamocco.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Le bocche e il canale",
+        "stats": {
+          "items": [
+            {
+              "value": 470.0,
+              "label": "di larghezza, moli del 1840–1872",
+              "prefix": "",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.33495,
+        "lat": 45.33605
+      },
+      "map_zoom": 12.45,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.2925,
+          45.3061,
+          12.3774,
+          45.366
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 12
+    },
+    {
+      "layout": "side-right",
+      "title": "Chioggia",
+      "narrative": "<h2>Chioggia</h2><p>A sud la spiaggia di Sottomarina è addossata al molo.</p><p><small><strong>Fonte.</strong> Muraca 1982, Bondesan 2017, Carniello et al. 2013, Madricardo et al. 2019. Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Gli archi davanti ai moli sono le lunate costruite tra 2005 e 2011 con il MOSE. Al Lido si vede anche l’isola artificiale tra le due schiere di paratoie.</small></p><p><small>I moli hanno reso le bocche più efficienti nell’espellere sedimento, che finisce troppo al largo per rientrare.</small></p><p><small>Il canale Malamocco-Marghera corre lungo il margine occidentale della laguna centrale e poi piega verso la bocca di Malamocco.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Le bocche e il canale",
+        "stats": {
+          "items": [
+            {
+              "value": 550.0,
+              "label": "di larghezza, moli del 1911–1933",
+              "prefix": "",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.3071,
+        "lat": 45.2307
+      },
+      "map_zoom": 12.46,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.2647,
+          45.2008,
+          12.3495,
+          45.2606
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 13
+    },
+    {
+      "layout": "side-left",
+      "title": "Il canale Malamocco-Marghera cambia la laguna centrale",
+      "narrative": "<h2>Il canale Malamocco-Marghera cambia la laguna centrale</h2><p>Scavato tra gli anni Sessanta e il 1970, è profondo in media 15 m e attraversa bassifondi di circa un metro.</p><p>Le onde di vento da bora e quelle delle navi rimettono in sospensione il fondo. Il canale raccoglie il sedimento, che viene poi dragato e perso per i bassifondi.</p><p><small><strong>Fonte.</strong> Muraca 1982, Bondesan 2017, Carniello et al. 2013, Madricardo et al. 2019. Sentinel-2, 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Gli archi davanti ai moli sono le lunate costruite tra 2005 e 2011 con il MOSE. Al Lido si vede anche l’isola artificiale tra le due schiere di paratoie.</small></p><p><small>I moli hanno reso le bocche più efficienti nell’espellere sedimento, che finisce troppo al largo per rientrare.</small></p><p><small>Il canale Malamocco-Marghera corre lungo il margine occidentale della laguna centrale e poi piega verso la bocca di Malamocco.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Le bocche e il canale",
+        "stats": {
+          "items": [
+            {
+              "value": 40.0,
+              "label": "approfondimento dei bassifondi centrali tra 1970 e 2000",
+              "prefix": "~",
+              "suffix": " cm",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 1.2,
+              "label": "di sedimento risospeso ogni anno dal passaggio delle navi, secondo le stime",
+              "prefix": "",
+              "suffix": " Mt",
+              "decimals": 1,
+              "desc": ""
+            }
+          ],
+          "columns": 2,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.30875,
+        "lat": 45.38905
+      },
+      "map_zoom": 11.14,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.228,
+          45.3149,
+          12.3895,
+          45.4632
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": true,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": true,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 14
+    },
+    {
+      "layout": "side-right",
+      "title": "Quarant’anni di linea di costa da Landsat",
+      "narrative": "<h2>Quarant’anni di linea di costa da Landsat</h2><p>Su 52 km di litorale, poco più di metà è rimasta entro i 30 m, il limite sotto il quale il confronto non è affidabile.</p><p>Gli avanzamenti maggiori sono accanto ai moli, che intrappolano la sabbia. L’arretramento più netto è a ovest della foce del Piave.</p><p>Pellestrina ha guadagnato circa 33 m entro il 2003, dopo il grande ripascimento degli anni Novanta, e ne ha poi persi circa 12.</p><blockquote><strong>Limite.</strong> Le variazioni sotto i 30 m non sono affidabili.</blockquote><p><small><strong>Fonte.</strong> Mediane Landsat 1984–1988 e 2022–2026, 30 scene ciascuna. Ripascimento da Bondesan 2017. Sfondo Sentinel-2 del 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Mediana dell’indice MNDWI su 30 scene Landsat per periodo, linea di riva a MNDWI uguale a zero, transetti ogni 100 m. È stato corretto un disallineamento di circa 8–10 m delle scene Landsat 5.</small></p><p><small>La ripetibilità, verificata dividendo le scene in due metà, è inferiore a 10 m. Resta l’effetto della marea, attenuato ma non eliminato dalla mediana, perciò la soglia prudente è di 30 m.</small></p><p><small>Quota dei transetti stabili 56%, in avanzamento 38%, in arretramento 6%. I valori di Pellestrina sono mediane, vicini alla soglia, e vanno letti come tendenza.</small></p><p><small>Nei dettagli i valori sono medie su circa 500 m di costa, tranne a Jesolo dove indicano l’intervallo del tratto finale di circa 2 km. L’arretramento presso il Piave è segnalato anche in letteratura (Vulnerability Analysis of the Venetian Littoral, Water 2018), che lo attribuisce al minor apporto del fiume.</small></p><p><small>Le linee di riva derivano da pixel di 30 m, quindi in corrispondenza di opere sottili sono approssimate.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "La costa in quarant’anni",
+        "legend": {
+          "title": "Variazione 1984–1988 / 2022–2026",
+          "items": [
+            {
+              "label": "Avanzamento oltre 60 m",
+              "color": "#2CA3CD",
+              "type": "circle"
+            },
+            {
+              "label": "Avanzamento tra 30 e 60 m",
+              "color": "#7FCDBB",
+              "type": "circle"
+            },
+            {
+              "label": "Stabile entro 30 m",
+              "color": "#F0EEE4",
+              "type": "circle"
+            },
+            {
+              "label": "Arretramento oltre 30 m",
+              "color": "#EB5A3C",
+              "type": "circle"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.50525,
+        "lat": 45.3524
+      },
+      "map_zoom": 9.7,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.2384,
+          45.1505,
+          12.7721,
+          45.5543
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 0.45
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": true,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": true,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": true,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": true,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 15
+    },
+    {
+      "layout": "side-left",
+      "title": "Dove la costa si è mossa di più",
+      "narrative": "<h2>Dove la costa si è mossa di più</h2><h3>Sottomarina</h3><p>La spiaggia cresce contro il molo sud.</p><p><small><strong>Fonte.</strong> Mediane Landsat 1984–1988 e 2022–2026, 30 scene ciascuna. Ripascimento da Bondesan 2017. Sfondo Sentinel-2 del 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Mediana dell’indice MNDWI su 30 scene Landsat per periodo, linea di riva a MNDWI uguale a zero, transetti ogni 100 m. È stato corretto un disallineamento di circa 8–10 m delle scene Landsat 5.</small></p><p><small>La ripetibilità, verificata dividendo le scene in due metà, è inferiore a 10 m. Resta l’effetto della marea, attenuato ma non eliminato dalla mediana, perciò la soglia prudente è di 30 m.</small></p><p><small>Quota dei transetti stabili 56%, in avanzamento 38%, in arretramento 6%. I valori di Pellestrina sono mediane, vicini alla soglia, e vanno letti come tendenza.</small></p><p><small>Nei dettagli i valori sono medie su circa 500 m di costa, tranne a Jesolo dove indicano l’intervallo del tratto finale di circa 2 km. L’arretramento presso il Piave è segnalato anche in letteratura (Vulnerability Analysis of the Venetian Littoral, Water 2018), che lo attribuisce al minor apporto del fiume.</small></p><p><small>Le linee di riva derivano da pixel di 30 m, quindi in corrispondenza di opere sottili sono approssimate.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La costa in quarant’anni",
+        "stats": {
+          "items": [
+            {
+              "value": 190.0,
+              "label": "fino a circa, presso il molo",
+              "prefix": "+",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "title": "Linea di riva da Landsat",
+          "items": [
+            {
+              "label": "1984–1988",
+              "color": "#FFB02E",
+              "type": "line"
+            },
+            {
+              "label": "2022–2026",
+              "color": "#4FD1E8",
+              "type": "line"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.31005,
+        "lat": 45.2159
+      },
+      "map_zoom": 13.17,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.2887,
+          45.1976,
+          12.3314,
+          45.2342
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": true,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": true,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 16
+    },
+    {
+      "layout": "side-right",
+      "title": "Lido, San Nicolò",
+      "narrative": "<h2>Lido, San Nicolò</h2><p>La sabbia si accumula verso la bocca.</p><p><small><strong>Fonte.</strong> Mediane Landsat 1984–1988 e 2022–2026, 30 scene ciascuna. Ripascimento da Bondesan 2017. Sfondo Sentinel-2 del 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Mediana dell’indice MNDWI su 30 scene Landsat per periodo, linea di riva a MNDWI uguale a zero, transetti ogni 100 m. È stato corretto un disallineamento di circa 8–10 m delle scene Landsat 5.</small></p><p><small>La ripetibilità, verificata dividendo le scene in due metà, è inferiore a 10 m. Resta l’effetto della marea, attenuato ma non eliminato dalla mediana, perciò la soglia prudente è di 30 m.</small></p><p><small>Quota dei transetti stabili 56%, in avanzamento 38%, in arretramento 6%. I valori di Pellestrina sono mediane, vicini alla soglia, e vanno letti come tendenza.</small></p><p><small>Nei dettagli i valori sono medie su circa 500 m di costa, tranne a Jesolo dove indicano l’intervallo del tratto finale di circa 2 km. L’arretramento presso il Piave è segnalato anche in letteratura (Vulnerability Analysis of the Venetian Littoral, Water 2018), che lo attribuisce al minor apporto del fiume.</small></p><p><small>Le linee di riva derivano da pixel di 30 m, quindi in corrispondenza di opere sottili sono approssimate.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La costa in quarant’anni",
+        "stats": {
+          "items": [
+            {
+              "value": 110.0,
+              "label": "circa, presso il molo",
+              "prefix": "+",
+              "suffix": " m",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "title": "Linea di riva da Landsat",
+          "items": [
+            {
+              "label": "1984–1988",
+              "color": "#FFB02E",
+              "type": "line"
+            },
+            {
+              "label": "2022–2026",
+              "color": "#4FD1E8",
+              "type": "line"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.3952,
+        "lat": 45.4259
+      },
+      "map_zoom": 13.16,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.3737,
+          45.4076,
+          12.4167,
+          45.4442
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": true,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": true,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 17
+    },
+    {
+      "layout": "side-left",
+      "title": "Jesolo est, verso il Piave",
+      "narrative": "<h2>Jesolo est, verso il Piave</h2><p>Meno apporto fluviale, costa in arretramento.</p><p><strong>–70 / –95 m</strong> circa</p><p><small><strong>Fonte.</strong> Mediane Landsat 1984–1988 e 2022–2026, 30 scene ciascuna. Ripascimento da Bondesan 2017. Sfondo Sentinel-2 del 22 maggio 2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Mediana dell’indice MNDWI su 30 scene Landsat per periodo, linea di riva a MNDWI uguale a zero, transetti ogni 100 m. È stato corretto un disallineamento di circa 8–10 m delle scene Landsat 5.</small></p><p><small>La ripetibilità, verificata dividendo le scene in due metà, è inferiore a 10 m. Resta l’effetto della marea, attenuato ma non eliminato dalla mediana, perciò la soglia prudente è di 30 m.</small></p><p><small>Quota dei transetti stabili 56%, in avanzamento 38%, in arretramento 6%. I valori di Pellestrina sono mediane, vicini alla soglia, e vanno letti come tendenza.</small></p><p><small>Nei dettagli i valori sono medie su circa 500 m di costa, tranne a Jesolo dove indicano l’intervallo del tratto finale di circa 2 km. L’arretramento presso il Piave è segnalato anche in letteratura (Vulnerability Analysis of the Venetian Littoral, Water 2018), che lo attribuisce al minor apporto del fiume.</small></p><p><small>Le linee di riva derivano da pixel di 30 m, quindi in corrispondenza di opere sottili sono approssimate.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La costa in quarant’anni",
+        "legend": {
+          "title": "Linea di riva da Landsat",
+          "items": [
+            {
+              "label": "1984–1988",
+              "color": "#FFB02E",
+              "type": "line"
+            },
+            {
+              "label": "2022–2026",
+              "color": "#4FD1E8",
+              "type": "line"
+            }
+          ]
+        }
+      },
+      "map_center": {
+        "lng": 12.7123,
+        "lat": 45.5249
+      },
+      "map_zoom": 13.15,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.6907,
+          45.5065,
+          12.7339,
+          45.5433
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": true,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": true,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 18
+    },
+    {
+      "layout": "side-left",
+      "title": "Sentinel-3 vede il mare, Landsat entra in laguna",
+      "narrative": "<h2>Sentinel-3 vede il mare, Landsat entra in laguna</h2><p>In estate i due satelliti concordano. La laguna è circa 1 °C più calda del mare aperto.</p><p>Sentinel-3 passa quasi ogni giorno, ma con pixel di 1 km i canali scompaiono.</p><p>Landsat passa di rado, ma mostra l’acqua più fresca che entra dalle bocche.</p><p><small><strong>Fonte.</strong> Mediane diurne di luglio-agosto. Sentinel-3 SLSTR WST 2026, 57 passaggi. Landsat 8 e 9, 2022–2026, 24 acquisizioni estive e 23 invernali.</small></p><details><summary>Come è stato fatto</summary><p><small>Sentinel-2 non ha bande termiche. Sentinel-3 dà circa 29,2 °C nella laguna centrale contro 28,1 in mare, Landsat circa 1 °C di differenza. I periodi non coincidono, quindi il confronto riguarda le differenze e non i valori assoluti.</small></p><p><small>Landsat acquisisce a 100 m, ricampionati a 30. In laguna il prodotto Landsat 8 sovrastima in media di 0,97 °C, con errore quadratico medio di 1,69 °C (ACS ES&amp;T Water 2025). I pixel Sentinel-3 vicino a riva possono contenere terra. Le linee rette in mare sono bordi delle orbite.</small></p><p><small>Le anomalie sono differenze dal mare aperto nella stessa scena, cosa che riduce gli errori sistematici del prodotto. I valori riportati sono mediane sulla laguna aperta centrale e meridionale, senza valli da pesca. Le due scale di colore sono diverse.</small></p><p><small>La variabilità tra le singole date è ampia, in inverno da circa 0 a quasi –7 °C.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "La temperatura",
+        "compare": {
+          "enabled": true,
+          "mode": "swipe",
+          "left_label": "Sentinel-3, circa 1 km",
+          "right_label": "Landsat 8 e 9, termico",
+          "layer_visibility": {
+            "temp_landsat": {
+              "visible": true,
+              "opacity": 1
+            }
+          }
+        },
+        "legend": {
+          "title": "Temperatura superficiale estiva",
+          "items": [],
+          "ramp": {
+            "colors": [
+              "#000004",
+              "#210c4a",
+              "#57106e",
+              "#8a226a",
+              "#bc3754",
+              "#e45a31",
+              "#f98e09",
+              "#f9cb35",
+              "#fcffa4"
+            ],
+            "ticks": [
+              {
+                "label": "27 °C",
+                "at": 0.0
+              },
+              {
+                "label": "29 °C",
+                "at": 50.0
+              },
+              {
+                "label": "31 °C",
+                "at": 100.0
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": true,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 19
+    },
+    {
+      "layout": "side-left",
+      "title": "D’inverno la differenza con il mare triplica",
+      "narrative": "<h2>D’inverno la differenza con il mare triplica</h2><h3>Estate</h3><p>Una lama d’acqua sottile si scalda e si raffredda in fretta. Presso le bocche il mare attenua entrambi gli estremi.</p><p><small><strong>Fonte.</strong> Mediane diurne di luglio-agosto. Sentinel-3 SLSTR WST 2026, 57 passaggi. Landsat 8 e 9, 2022–2026, 24 acquisizioni estive e 23 invernali.</small></p><details><summary>Come è stato fatto</summary><p><small>Sentinel-2 non ha bande termiche. Sentinel-3 dà circa 29,2 °C nella laguna centrale contro 28,1 in mare, Landsat circa 1 °C di differenza. I periodi non coincidono, quindi il confronto riguarda le differenze e non i valori assoluti.</small></p><p><small>Landsat acquisisce a 100 m, ricampionati a 30. In laguna il prodotto Landsat 8 sovrastima in media di 0,97 °C, con errore quadratico medio di 1,69 °C (ACS ES&amp;T Water 2025). I pixel Sentinel-3 vicino a riva possono contenere terra. Le linee rette in mare sono bordi delle orbite.</small></p><p><small>Le anomalie sono differenze dal mare aperto nella stessa scena, cosa che riduce gli errori sistematici del prodotto. I valori riportati sono mediane sulla laguna aperta centrale e meridionale, senza valli da pesca. Le due scale di colore sono diverse.</small></p><p><small>La variabilità tra le singole date è ampia, in inverno da circa 0 a quasi –7 °C.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La temperatura",
+        "stats": {
+          "items": [
+            {
+              "value": 1.0,
+              "label": "laguna rispetto al mare aperto, luglio-agosto",
+              "prefix": "+",
+              "suffix": " °C",
+              "decimals": 1,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "title": "Differenza dal mare aperto, estate",
+          "items": [],
+          "ramp": {
+            "colors": [
+              "#000004",
+              "#210c4a",
+              "#57106e",
+              "#8a226a",
+              "#bc3754",
+              "#e45a31",
+              "#f98e09",
+              "#f9cb35",
+              "#fcffa4"
+            ],
+            "ticks": [
+              {
+                "label": "0",
+                "at": 14.3
+              },
+              {
+                "label": "+1",
+                "at": 42.9
+              },
+              {
+                "label": "+2",
+                "at": 71.4
+              },
+              {
+                "label": "+3 °C",
+                "at": 100.0
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": true,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 20
+    },
+    {
+      "layout": "side-right",
+      "title": "Inverno",
+      "narrative": "<h2>Inverno</h2><p>La scala di colore è diversa da quella estiva.</p><p><small><strong>Fonte.</strong> Mediane diurne di luglio-agosto. Sentinel-3 SLSTR WST 2026, 57 passaggi. Landsat 8 e 9, 2022–2026, 24 acquisizioni estive e 23 invernali.</small></p><details><summary>Come è stato fatto</summary><p><small>Sentinel-2 non ha bande termiche. Sentinel-3 dà circa 29,2 °C nella laguna centrale contro 28,1 in mare, Landsat circa 1 °C di differenza. I periodi non coincidono, quindi il confronto riguarda le differenze e non i valori assoluti.</small></p><p><small>Landsat acquisisce a 100 m, ricampionati a 30. In laguna il prodotto Landsat 8 sovrastima in media di 0,97 °C, con errore quadratico medio di 1,69 °C (ACS ES&amp;T Water 2025). I pixel Sentinel-3 vicino a riva possono contenere terra. Le linee rette in mare sono bordi delle orbite.</small></p><p><small>Le anomalie sono differenze dal mare aperto nella stessa scena, cosa che riduce gli errori sistematici del prodotto. I valori riportati sono mediane sulla laguna aperta centrale e meridionale, senza valli da pesca. Le due scale di colore sono diverse.</small></p><p><small>La variabilità tra le singole date è ampia, in inverno da circa 0 a quasi –7 °C.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La temperatura",
+        "stats": {
+          "items": [
+            {
+              "value": 3.5,
+              "label": "laguna rispetto al mare aperto, dicembre-febbraio",
+              "prefix": "–",
+              "suffix": " °C",
+              "decimals": 1,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "title": "Differenza dal mare aperto, inverno",
+          "items": [],
+          "ramp": {
+            "colors": [
+              "#440154",
+              "#472d7b",
+              "#3b528b",
+              "#2c728e",
+              "#21918c",
+              "#28ae80",
+              "#5ec962",
+              "#addc30",
+              "#fde725"
+            ],
+            "ticks": [
+              {
+                "label": "–6 °C",
+                "at": 0.0
+              },
+              {
+                "label": "–3",
+                "at": 42.9
+              },
+              {
+                "label": "0",
+                "at": 85.7
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": true,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 21
+    },
+    {
+      "layout": "side-left",
+      "title": "I prodotti Copernicus Marine sulla qualità dell’acqua",
+      "narrative": "<h2>I prodotti Copernicus Marine sulla qualità dell’acqua</h2><h3>Torbidità</h3><p>Da Sentinel-2, a 100 m, su una fascia costiera di 20 km.</p><p>Le bocche e i canali portano dentro acqua di mare, più limpida e povera di clorofilla. I valori crescono verso le barene e le valli.</p><p>La laguna centro-nord è in grigio perché il prodotto non dà valori sufficienti.</p><blockquote><strong>Limite.</strong> Secondo il documento di qualità l’errore percentuale medio è di circa 65% per la torbidità e 105% per la clorofilla. Contano gli andamenti, non i singoli valori.</blockquote><p><small><strong>Fonte.</strong> Copernicus Marine, OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, mediana di 12 mesi, novembre 2025 – ottobre 2026. EMODnet, Landsat 2022–2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Scale logaritmiche. Sono mostrati i pixel con almeno 6 mesi validi. Il prodotto maschera i fondali dove il segnale del fondo contamina la riflettanza, e questa è la spiegazione più probabile delle aree grigie.</small></p><p><small>In alternativa esiste Lake Water Quality di Copernicus Land, pensato però per i laghi.</small></p><p><small>I grafici riguardano la laguna aperta centrale e meridionale. Mostrano una relazione spaziale tra mediane, non una prova di causa. Nei fondali più bassi una parte della torbidità può essere segnale del fondo, che il satellite confonde con il particolato.</small></p><p><small>La distanza è calcolata lungo l’acqua dalla bocca più vicina. Oltre i 10 km l’andamento della temperatura diventa irregolare. In estate la differenza è di circa 1 °C fino a 5 m, e scende a 0,6 nei canali oltre 10 m.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "La qualità dell’acqua",
+        "legend": {
+          "title": "Torbidità mediana",
+          "items": [
+            {
+              "label": "Valori insufficienti",
+              "color": "#E1E1E4",
+              "type": "fill"
+            }
+          ],
+          "ramp": {
+            "colors": [
+              "#00224e",
+              "#1a386f",
+              "#434e6c",
+              "#61656f",
+              "#7d7c78",
+              "#9b9476",
+              "#bcae6c",
+              "#dec958",
+              "#fee838"
+            ],
+            "ticks": [
+              {
+                "label": "1",
+                "at": 0.0
+              },
+              {
+                "label": "5",
+                "at": 47.3
+              },
+              {
+                "label": "10",
+                "at": 67.7
+              },
+              {
+                "label": "30 FNU",
+                "at": 100.0
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": true,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 22
+    },
+    {
+      "layout": "side-right",
+      "title": "Clorofilla-a",
+      "narrative": "<h2>Clorofilla-a</h2><p>Anche la clorofilla cresce dalle bocche verso le barene e le valli.</p><blockquote><strong>Limite.</strong> Secondo il documento di qualità l’errore percentuale medio è di circa 65% per la torbidità e 105% per la clorofilla. Contano gli andamenti, non i singoli valori.</blockquote><p><small><strong>Fonte.</strong> Copernicus Marine, OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, mediana di 12 mesi, novembre 2025 – ottobre 2026. EMODnet, Landsat 2022–2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Scale logaritmiche. Sono mostrati i pixel con almeno 6 mesi validi. Il prodotto maschera i fondali dove il segnale del fondo contamina la riflettanza, e questa è la spiegazione più probabile delle aree grigie.</small></p><p><small>In alternativa esiste Lake Water Quality di Copernicus Land, pensato però per i laghi.</small></p><p><small>I grafici riguardano la laguna aperta centrale e meridionale. Mostrano una relazione spaziale tra mediane, non una prova di causa. Nei fondali più bassi una parte della torbidità può essere segnale del fondo, che il satellite confonde con il particolato.</small></p><p><small>La distanza è calcolata lungo l’acqua dalla bocca più vicina. Oltre i 10 km l’andamento della temperatura diventa irregolare. In estate la differenza è di circa 1 °C fino a 5 m, e scende a 0,6 nei canali oltre 10 m.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La qualità dell’acqua",
+        "legend": {
+          "title": "Clorofilla-a mediana",
+          "items": [
+            {
+              "label": "Valori insufficienti",
+              "color": "#E1E1E4",
+              "type": "fill"
+            }
+          ],
+          "ramp": {
+            "colors": [
+              "#440154",
+              "#472d7b",
+              "#3b528b",
+              "#2c728e",
+              "#21918c",
+              "#28ae80",
+              "#5ec962",
+              "#addc30",
+              "#fde725"
+            ],
+            "ticks": [
+              {
+                "label": "0,5",
+                "at": 0.0
+              },
+              {
+                "label": "2",
+                "at": 40.8
+              },
+              {
+                "label": "5",
+                "at": 67.7
+              },
+              {
+                "label": "15 µg/l",
+                "at": 100.0
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": true,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 23
+    },
+    {
+      "layout": "side-left",
+      "title": "La profondità pesa sulla torbidità più che sulla temperatura",
+      "narrative": "<h2>La profondità pesa sulla torbidità più che sulla temperatura</h2><p>I bassifondi sono torbidi il doppio dei canali, in linea con la risospensione da onde di vento.</p><p>Fino a 5 m il raffreddamento cambia poco. Conta la vicinanza al mare. Entro 2 km dalle bocche la differenza è di 2,1 °C, tra 6 e 10 km sale a circa 4 °C.</p><blockquote><strong>Limite.</strong> Secondo il documento di qualità l’errore percentuale medio è di circa 65% per la torbidità e 105% per la clorofilla. Contano gli andamenti, non i singoli valori.</blockquote><p><small><strong>Fonte.</strong> Copernicus Marine, OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, mediana di 12 mesi, novembre 2025 – ottobre 2026. EMODnet, Landsat 2022–2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Scale logaritmiche. Sono mostrati i pixel con almeno 6 mesi validi. Il prodotto maschera i fondali dove il segnale del fondo contamina la riflettanza, e questa è la spiegazione più probabile delle aree grigie.</small></p><p><small>In alternativa esiste Lake Water Quality di Copernicus Land, pensato però per i laghi.</small></p><p><small>I grafici riguardano la laguna aperta centrale e meridionale. Mostrano una relazione spaziale tra mediane, non una prova di causa. Nei fondali più bassi una parte della torbidità può essere segnale del fondo, che il satellite confonde con il particolato.</small></p><p><small>La distanza è calcolata lungo l’acqua dalla bocca più vicina. Oltre i 10 km l’andamento della temperatura diventa irregolare. In estate la differenza è di circa 1 °C fino a 5 m, e scende a 0,6 nei canali oltre 10 m.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La qualità dell’acqua",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": true,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 24
+    },
+    {
+      "layout": "text-only",
+      "title": "Torbidità mediana, FNU",
+      "narrative": "<h2>Torbidità mediana, FNU</h2><p><small><strong>Fonte.</strong> Copernicus Marine, OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, mediana di 12 mesi, novembre 2025 – ottobre 2026. EMODnet, Landsat 2022–2026.</small></p>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La qualità dell’acqua",
+        "card_style": "full-width",
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "0–1",
+            "1–2",
+            "2–3",
+            "3–5",
+            "5–10",
+            ">10"
+          ],
+          "data": [
+            11.1,
+            9.8,
+            7.6,
+            6.7,
+            6.2,
+            5.3
+          ],
+          "options": {
+            "plugins": {
+              "legend": {
+                "display": false
+              },
+              "title": {
+                "display": true,
+                "text": "Torbidità mediana, FNU"
+              }
+            },
+            "scales": {
+              "x": {
+                "title": {
+                  "display": true,
+                  "text": "Classe di profondità, m"
+                }
+              }
+            }
+          }
+        }
+      },
+      "position": 25
+    },
+    {
+      "layout": "text-only",
+      "title": "Gradi in meno del mare, inverno",
+      "narrative": "<h2>Gradi in meno del mare, inverno</h2><p><small><strong>Fonte.</strong> Copernicus Marine, OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, mediana di 12 mesi, novembre 2025 – ottobre 2026. EMODnet, Landsat 2022–2026.</small></p>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "La qualità dell’acqua",
+        "card_style": "full-width",
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "0–1",
+            "1–2",
+            "2–3",
+            "3–5",
+            "5–10",
+            ">10"
+          ],
+          "data": [
+            3.6,
+            3.5,
+            3.8,
+            3.7,
+            3.1,
+            2.7
+          ],
+          "options": {
+            "plugins": {
+              "legend": {
+                "display": false
+              },
+              "title": {
+                "display": true,
+                "text": "Gradi in meno del mare, inverno"
+              }
+            },
+            "scales": {
+              "x": {
+                "title": {
+                  "display": true,
+                  "text": "Classe di profondità, m"
+                }
+              }
+            }
+          }
+        }
+      },
+      "position": 26
+    },
+    {
+      "layout": "side-left",
+      "title": "Il pennacchio caldo di Fusina che non c’è più",
+      "narrative": "<h2>Il pennacchio caldo di Fusina che non c’è più</h2><p>Nell’inverno 2022 e a inizio 2023 lo scarico della centrale è evidente in quasi tutte le scene.</p><p>Da dicembre 2023 il segnale sparisce, in linea con lo spegnimento dei gruppi a carbone previsto entro la fine di quell’anno.</p><blockquote><strong>Limite.</strong> Il 31 dicembre 2023 è la data prevista dal piano Enel. La coincidenza non dimostra la causa.</blockquote><p><small><strong>Fonte.</strong> Landsat 8 e 9, mediane invernali di 12 e 11 acquisizioni. Riquadro di 9 km. Piano di dismissione Enel, Ministero dell’Ambiente.</small></p><details><summary>Come è stato fatto</summary><p><small>Anomalia rispetto alla laguna centrale vicina, nella stessa scena. Prima, tra +2,8 e +6,2 °C nel punto dello scarico. Dopo, tra –1,0 e +1,2 °C.</small></p><p><small>Lo spegnimento dei gruppi FS3 e FS4 al 31 dicembre 2023 è la data prevista dal piano Enel, la data effettiva non è stata verificata. Il pennacchio di Fusina è documentato anche in ACS ES&amp;T Water 2025.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Il pennacchio di Fusina",
+        "stats": {
+          "items": [
+            {
+              "value": 6.0,
+              "label": "sopra l’acqua vicina, nel punto più caldo",
+              "prefix": "~",
+              "suffix": " °C",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "compare": {
+          "enabled": true,
+          "mode": "swipe",
+          "left_label": "Gennaio 2022 – febbraio 2023",
+          "right_label": "Dicembre 2023 – dicembre 2026",
+          "layer_visibility": {
+            "fusina_dopo": {
+              "visible": true,
+              "opacity": 1
+            }
+          }
+        },
+        "legend": {
+          "title": "Differenza dalla laguna vicina, inverno",
+          "items": [],
+          "ramp": {
+            "colors": [
+              "#000004",
+              "#210c4a",
+              "#57106e",
+              "#8a226a",
+              "#bc3754",
+              "#e45a31",
+              "#f98e09",
+              "#f9cb35",
+              "#fcffa4"
+            ],
+            "ticks": [
+              {
+                "label": "0",
+                "at": 16.7
+              },
+              {
+                "label": "+2",
+                "at": 50.0
+              },
+              {
+                "label": "+4 °C",
+                "at": 83.3
+              }
+            ]
+          }
+        }
+      },
+      "map_center": {
+        "lng": 12.27175,
+        "lat": 45.4126
+      },
+      "map_zoom": 11.96,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.212,
+          45.3705,
+          12.3315,
+          45.4547
+        ]
+      },
+      "basemap": "Light Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": true,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 27
+    },
+    {
+      "layout": "side-left",
+      "title": "Meno barene, fondali più profondi",
+      "narrative": "<h2>Meno barene, fondali più profondi</h2><p>Una parte è stata dragata e scaricata altrove. Circa 39 milioni sono usciti in mare dalle bocche, con un ritmo salito da 0,3 a 0,8 milioni di m³ l’anno dopo il 1970.</p><p><small><strong>Fonte.</strong> Barene 1611 da D’Alpaos 2010, in Frontiers in Marine Science 2021. Carniello et al. 2013, Sarretta et al. 2010, Bondesan 2017. Livello medio a Punta della Salute da ISPRA. Tognin et al. 2021, Nature Geoscience. Tognin et al. 2022, Science Advances.</small></p><details><summary>Come è stato fatto</summary><p><small>Il valore del 1611 è una ricostruzione da cartografia storica e non è del tutto omogeneo con i rilievi del Novecento. Tra 1927 e 1970 circa 22 km² di barene sono stati persi per la zona industriale e circa 5 per aeroporto ed espansione urbana, quindi per occupazione diretta e non per erosione. Altri lavori riportano 43 km² nel 2010, con criteri diversi.</small></p><p><small>La subsidenza antropica si è quasi fermata con la chiusura dei pozzi negli anni Settanta. Le stime delle singole componenti variano di qualche centimetro tra le fonti, il Comune di Venezia indica ad esempio circa 12 cm di abbassamento tra 1950 e 1970.</small></p><p><small>Le barriere proteggono da mareggiate che trasportano molta acqua e molto sedimento insieme. È un conflitto tra due obiettivi legittimi, la difesa dell’abitato e la conservazione della morfologia.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Bilancio, livello del mare e MOSE",
+        "stats": {
+          "items": [
+            {
+              "value": 110.0,
+              "label": "di sedimento perso tra 1927 e 2002",
+              "prefix": "",
+              "suffix": " milioni di m³",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 1,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 28
+    },
+    {
+      "layout": "text-only",
+      "title": "Superficie delle barene, km²",
+      "narrative": "<h2>Superficie delle barene, km²</h2><p><small><strong>Fonte.</strong> Barene 1611 da D’Alpaos 2010, in Frontiers in Marine Science 2021. Carniello et al. 2013, Sarretta et al. 2010, Bondesan 2017. Livello medio a Punta della Salute da ISPRA. Tognin et al. 2021, Nature Geoscience. Tognin et al. 2022, Science Advances.</small></p>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Bilancio, livello del mare e MOSE",
+        "card_style": "full-width",
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "1611",
+            "1927",
+            "1970",
+            "2002"
+          ],
+          "data": [
+            255,
+            68,
+            35,
+            32
+          ],
+          "options": {
+            "plugins": {
+              "legend": {
+                "display": false
+              },
+              "title": {
+                "display": true,
+                "text": "Superficie delle barene, km²"
+              }
+            }
+          }
+        }
+      },
+      "position": 29
+    },
+    {
+      "layout": "text-only",
+      "title": "Profondità media della laguna, m",
+      "narrative": "<h2>Profondità media della laguna, m</h2><p><small><strong>Fonte.</strong> Barene 1611 da D’Alpaos 2010, in Frontiers in Marine Science 2021. Carniello et al. 2013, Sarretta et al. 2010, Bondesan 2017. Livello medio a Punta della Salute da ISPRA. Tognin et al. 2021, Nature Geoscience. Tognin et al. 2022, Science Advances.</small></p>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Bilancio, livello del mare e MOSE",
+        "card_style": "full-width",
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "1927",
+            "1970",
+            "2002"
+          ],
+          "data": [
+            1.39,
+            1.61,
+            1.85
+          ],
+          "options": {
+            "plugins": {
+              "legend": {
+                "display": false
+              },
+              "title": {
+                "display": true,
+                "text": "Profondità media della laguna, m"
+              }
+            }
+          }
+        }
+      },
+      "position": 30
+    },
+    {
+      "layout": "side-right",
+      "title": "Il livello relativo del mare è salito di circa 26 cm in un secolo",
+      "narrative": "<h2>Il livello relativo del mare è salito di circa 26 cm in un secolo</h2><p>Una barena sopravvive se si alza almeno quanto il mare. Senza fiumi, il sedimento arriva solo da quello già presente in laguna.</p><p><strong>Componenti dal 1897</strong></p><p><small><strong>Fonte.</strong> Barene 1611 da D’Alpaos 2010, in Frontiers in Marine Science 2021. Carniello et al. 2013, Sarretta et al. 2010, Bondesan 2017. Livello medio a Punta della Salute da ISPRA. Tognin et al. 2021, Nature Geoscience. Tognin et al. 2022, Science Advances.</small></p><details><summary>Come è stato fatto</summary><p><small>Il valore del 1611 è una ricostruzione da cartografia storica e non è del tutto omogeneo con i rilievi del Novecento. Tra 1927 e 1970 circa 22 km² di barene sono stati persi per la zona industriale e circa 5 per aeroporto ed espansione urbana, quindi per occupazione diretta e non per erosione. Altri lavori riportano 43 km² nel 2010, con criteri diversi.</small></p><p><small>La subsidenza antropica si è quasi fermata con la chiusura dei pozzi negli anni Settanta. Le stime delle singole componenti variano di qualche centimetro tra le fonti, il Comune di Venezia indica ad esempio circa 12 cm di abbassamento tra 1950 e 1970.</small></p><p><small>Le barriere proteggono da mareggiate che trasportano molta acqua e molto sedimento insieme. È un conflitto tra due obiettivi legittimi, la difesa dell’abitato e la conservazione della morfologia.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Bilancio, livello del mare e MOSE",
+        "stats": {
+          "items": [
+            {
+              "value": 3.0,
+              "label": "Subsidenza naturale",
+              "prefix": "",
+              "suffix": " cm",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 9.0,
+              "label": "Subsidenza antropica, da estrazione di acqua di falda soprattutto tra anni Cinquanta e Settanta",
+              "prefix": "",
+              "suffix": " cm",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 14.0,
+              "label": "Innalzamento eustatico del mare",
+              "prefix": "",
+              "suffix": " cm",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 2.6,
+              "label": "l’anno in media tra 1872 e 2024",
+              "prefix": "",
+              "suffix": " mm",
+              "decimals": 1,
+              "desc": ""
+            },
+            {
+              "value": 4.8,
+              "label": "l’anno tra 1993 e 2024, quasi il doppio",
+              "prefix": "",
+              "suffix": " mm",
+              "decimals": 1,
+              "desc": ""
+            }
+          ],
+          "columns": 2,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 31
+    },
+    {
+      "layout": "side-left",
+      "title": "Il MOSE difende la città ma toglie sedimento alle barene",
+      "narrative": "<h2>Il MOSE difende la città ma toglie sedimento alle barene</h2><p><strong>Che cosa succede a barriere chiuse.</strong> Il livello interno resta basso, ma il vento continua a sollevare onde sui bassifondi. Il sedimento risospeso non raggiunge più la piana e finisce nei canali.</p><p><strong>Perché conta per il futuro.</strong> Con il mare che sale le chiusure saranno più frequenti. Servono misure compensative per non perdere barene e varietà di forme.</p><p><small><strong>Fonte.</strong> Barene 1611 da D’Alpaos 2010, in Frontiers in Marine Science 2021. Carniello et al. 2013, Sarretta et al. 2010, Bondesan 2017. Livello medio a Punta della Salute da ISPRA. Tognin et al. 2021, Nature Geoscience. Tognin et al. 2022, Science Advances.</small></p><details><summary>Come è stato fatto</summary><p><small>Il valore del 1611 è una ricostruzione da cartografia storica e non è del tutto omogeneo con i rilievi del Novecento. Tra 1927 e 1970 circa 22 km² di barene sono stati persi per la zona industriale e circa 5 per aeroporto ed espansione urbana, quindi per occupazione diretta e non per erosione. Altri lavori riportano 43 km² nel 2010, con criteri diversi.</small></p><p><small>La subsidenza antropica si è quasi fermata con la chiusura dei pozzi negli anni Settanta. Le stime delle singole componenti variano di qualche centimetro tra le fonti, il Comune di Venezia indica ad esempio circa 12 cm di abbassamento tra 1950 e 1970.</small></p><p><small>Le barriere proteggono da mareggiate che trasportano molta acqua e molto sedimento insieme. È un conflitto tra due obiettivi legittimi, la difesa dell’abitato e la conservazione della morfologia.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Bilancio, livello del mare e MOSE",
+        "stats": {
+          "items": [
+            {
+              "value": 78.0,
+              "label": "paratoie mobili alle tre bocche, operative da ottobre 2020",
+              "prefix": "",
+              "suffix": "",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 70.0,
+              "label": "della sedimentazione annua sulle barene avviene durante le mareggiate",
+              "prefix": ">",
+              "suffix": "%",
+              "decimals": 0,
+              "desc": ""
+            },
+            {
+              "value": 12.0,
+              "label": "di deposito sulle barene stimato per le prime 15 chiusure, tra ottobre 2020 e gennaio 2021",
+              "prefix": "–",
+              "suffix": "%",
+              "decimals": 0,
+              "desc": ""
+            }
+          ],
+          "columns": 2,
+          "duration": 1400
+        },
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 32
+    },
+    {
+      "layout": "side-right",
+      "title": "Da laguna che si interrava a laguna che si approfondisce",
+      "narrative": "<h2>Da laguna che si interrava a laguna che si approfondisce</h2><p>Sentinel e Landsat permettono di seguire questi cambiamenti con dati aperti, se si tiene sotto controllo la marea.</p><h3>Ha perso le fonti</h3><p>I fiumi che portavano sedimento sfociano in mare da secoli.</p><h3>Esporta più di quanto riceve</h3><p>Moli e canali profondi favoriscono la perdita verso il mare.</p><h3>Si alza troppo lentamente</h3><p>Il livello relativo cresce mentre le chiusure riducono il deposito sulle barene.</p><p><small><strong>Fonte.</strong> Contiene dati Copernicus Sentinel modificati 2022–2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Le quote di marea al momento dei passaggi non sono state associate alle scene. Le mappe sono adatte alla lettura delle forme, non a misure di quota. Riferimento UTM 32N.</small></p><p><small>Alcune fonti sono state consultate tramite abstract o estratti, conviene ricontrollare i numeri sugli originali prima di una pubblicazione.</small></p></details>",
+      "style_overrides": {
+        "transition": "stagger",
+        "chapter": "Sintesi, dati, metodo e fonti",
+        "legend": {
+          "items": []
+        }
+      },
+      "map_center": {
+        "lng": 12.37885,
+        "lat": 45.38
+      },
+      "map_zoom": 9.53,
+      "map_animation": "flyTo",
+      "map_config": {
+        "bounds": [
+          12.0796,
+          45.1536,
+          12.6781,
+          45.6064
+        ]
+      },
+      "basemap": "Dark Gray (ESRI)",
+      "layer_visibility": {
+        "s2_naturale": {
+          "visible": true,
+          "opacity": 1
+        },
+        "s2_falso_bassa": {
+          "visible": false,
+          "opacity": 1
+        },
+        "s2_falso_alta": {
+          "visible": false,
+          "opacity": 1
+        },
+        "radar": {
+          "visible": false,
+          "opacity": 1
+        },
+        "batimetria": {
+          "visible": false,
+          "opacity": 1
+        },
+        "frequenza": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_sentinel3": {
+          "visible": false,
+          "opacity": 1
+        },
+        "temp_landsat": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_estate": {
+          "visible": false,
+          "opacity": 1
+        },
+        "anomalia_inverno": {
+          "visible": false,
+          "opacity": 1
+        },
+        "torbidita": {
+          "visible": false,
+          "opacity": 1
+        },
+        "clorofilla": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_prima": {
+          "visible": false,
+          "opacity": 1
+        },
+        "fusina_dopo": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_1984": {
+          "visible": false,
+          "opacity": 1
+        },
+        "riva_2022": {
+          "visible": false,
+          "opacity": 1
+        },
+        "transetti": {
+          "visible": false,
+          "opacity": 1
+        },
+        "luoghi": {
+          "visible": false,
+          "opacity": 1
+        },
+        "bocche": {
+          "visible": false,
+          "opacity": 1
+        },
+        "isole_nord": {
+          "visible": false,
+          "opacity": 1
+        },
+        "canale": {
+          "visible": false,
+          "opacity": 1
+        },
+        "settori": {
+          "visible": false,
+          "opacity": 1
+        },
+        "arco": {
+          "visible": false,
+          "opacity": 1
+        },
+        "foci": {
+          "visible": false,
+          "opacity": 1
+        }
+      },
+      "markers": [],
+      "position": 33
+    },
+    {
+      "layout": "text-only",
+      "title": "Dati, metodo e fonti",
+      "narrative": "<h2>Dati, metodo e fonti</h2><h3>Dati satellitari e batimetrici</h3><p>Sentinel-2 L2A, tile 32TQR, da Earth Search. Scene singole del 22 maggio e 29 settembre 2026, 49 scene 2022–2026 per la frequenza d’acqua.</p><p>Sentinel-1 RTC, da Planetary Computer, 10 date del 2025.</p><p>Landsat 5, 7, 8 e 9 Collection 2 Level-2 (USGS), 30 scene per ciascuno dei periodi 1984–88, 1999–2003 e 2022–26.</p><p>Sentinel-3 SLSTR WST e Landsat 8 e 9 termico per la temperatura, 2022–2026.</p><p>Copernicus Marine OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211. EMODnet Bathymetry DTM.</p><blockquote><strong>Limite.</strong> Le quote di marea al momento dei passaggi non sono state associate alle scene. Le mappe sono adatte alla lettura delle forme, non a misure di quota.</blockquote><h3>Bibliografia</h3><ul><li><small>Advancing Our Understanding of Surface Water Temperature…, ACS ES&amp;T Water 2025</small></li><li><small>Bondesan 2017, Geomorphological Processes and Landscape Evolution of the Lagoon of Venice</small></li><li><small>Carniello et al. 2013, HESS 17, 1733</small></li><li><small>D’Alpaos 2010, L’evoluzione morfologica della laguna di Venezia, Comune di Venezia</small></li><li><small>Frontiers in Marine Science 2021, 8, 742603</small></li><li><small>ISPRA, indicatore livello medio del mare a Venezia</small></li><li><small>Madricardo et al. 2019, PMC6488697</small></li><li><small>Muraca 1982, Shore Protection at Venice, Coastal Engineering</small></li><li><small>Sarretta et al. 2010, Sediment budget in the Lagoon of Venice, Continental Shelf Research</small></li><li><small>Tognin et al. 2021, Nature Geoscience 14, 906</small></li><li><small>Tognin et al. 2022, Science Advances 8, eabm8446</small></li></ul><h3>Attribuzioni</h3><p><small>Contains modified Copernicus Sentinel data 2022–2026 (Sentinel-1, Sentinel-2, Sentinel-3).</small></p><p><small>Contains modified Copernicus Service information 2025–2026. Copernicus Marine Service, prodotto OCEANCOLOUR_MED_BGC_HR_L4_NRT_009_211, doi 10.48670/moi-00110.</small></p><p><small>Landsat 5, 7, 8 and 9 Collection 2 Level-2 courtesy of the U.S. Geological Survey.</small></p><p><small>EMODnet Bathymetry Consortium, EMODnet Digital Bathymetry (DTM).</small></p><p><small>Storia e mappe di Federico Gianoli. Le mappe sono adatte alla lettura delle forme, non a misure di quota.</small></p><p><small><strong>Fonte.</strong> Contiene dati Copernicus Sentinel modificati 2022–2026.</small></p><details><summary>Come è stato fatto</summary><p><small>Le quote di marea al momento dei passaggi non sono state associate alle scene. Le mappe sono adatte alla lettura delle forme, non a misure di quota. Riferimento UTM 32N.</small></p><p><small>Alcune fonti sono state consultate tramite abstract o estratti, conviene ricontrollare i numeri sugli originali prima di una pubblicazione.</small></p></details>",
+      "style_overrides": {
+        "transition": "fade",
+        "chapter": "Sintesi, dati, metodo e fonti",
+        "card_style": "full-width"
+      },
+      "position": 34
+    }
+  ],
+  "layers": [
+    {
+      "key": "s2_naturale",
+      "name": "Sentinel-2 colori naturali, 22 maggio 2026",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/s2_naturale.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2026"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "s2_falso_bassa",
+      "name": "Sentinel-2 falso colore, 22 maggio 2026",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/s2_falso_bassa.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2026"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "s2_falso_alta",
+      "name": "Sentinel-2 falso colore, 29 settembre 2026",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/s2_falso_alta.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2026"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "radar",
+      "name": "Sentinel-1, composito VV VH",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/radar.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2025"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "batimetria",
+      "name": "Batimetria EMODnet",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/batimetria.pmtiles",
+        "attribution": "EMODnet Bathymetry Consortium, EMODnet Digital Bathymetry (DTM)"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "frequenza",
+      "name": "Frequenza d’acqua, 49 scene Sentinel-2",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/frequenza.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2022-2026"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "temp_sentinel3",
+      "name": "Temperatura estiva Sentinel-3",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/temp_sentinel3.pmtiles",
+        "attribution": "Contains modified Copernicus Sentinel data 2026"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200,
+          "raster-resampling": "nearest"
+        }
+      }
+    },
+    {
+      "key": "temp_landsat",
+      "name": "Temperatura estiva Landsat",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/temp_landsat.pmtiles",
+        "attribution": "Landsat Collection 2 Level-2 courtesy of the U.S. Geological Survey"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "anomalia_estate",
+      "name": "Differenza dal mare aperto, estate",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/anomalia_estate.pmtiles",
+        "attribution": "Landsat Collection 2 Level-2 courtesy of the U.S. Geological Survey"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "anomalia_inverno",
+      "name": "Differenza dal mare aperto, inverno",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/anomalia_inverno.pmtiles",
+        "attribution": "Landsat Collection 2 Level-2 courtesy of the U.S. Geological Survey"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "torbidita",
+      "name": "Torbidità mediana",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/torbidita.pmtiles",
+        "attribution": "Contains modified Copernicus Service information 2025-2026, Copernicus Marine Service"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200,
+          "raster-resampling": "nearest"
+        }
+      }
+    },
+    {
+      "key": "clorofilla",
+      "name": "Clorofilla-a mediana",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/clorofilla.pmtiles",
+        "attribution": "Contains modified Copernicus Service information 2025-2026, Copernicus Marine Service"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200,
+          "raster-resampling": "nearest"
+        }
+      }
+    },
+    {
+      "key": "fusina_prima",
+      "name": "Fusina, gennaio 2022 – febbraio 2023",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/fusina_prima.pmtiles",
+        "attribution": "Landsat Collection 2 Level-2 courtesy of the U.S. Geological Survey"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "fusina_dopo",
+      "name": "Fusina, dicembre 2023 – dicembre 2026",
+      "layer_type": "pmtiles",
+      "public": true,
+      "visible": false,
+      "description": "Raster colorato in anticipo e servito come archivio PMTiles.",
+      "source_config": {
+        "url": "/img/demo/laguna/fusina_dopo.pmtiles",
+        "attribution": "Landsat Collection 2 Level-2 courtesy of the U.S. Geological Survey"
+      },
+      "style_config": {
+        "paint": {
+          "raster-opacity": 1,
+          "raster-fade-duration": 200
+        }
+      }
+    },
+    {
+      "key": "riva_1984",
+      "name": "Linea di riva 1984–1988",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Linea di riva da mediane Landsat.",
+      "source_config": {
+        "url": "/img/demo/laguna/linee_riva.geojson"
+      },
+      "style_config": {
+        "type": "line",
+        "filter": [
+          "==",
+          [
+            "get",
+            "periodo"
+          ],
+          "1984-1988"
+        ],
+        "paint": {
+          "line-color": "#FFB02E",
+          "line-width": 3.5
+        },
+        "layout": {
+          "line-cap": "round",
+          "line-join": "round"
+        }
+      }
+    },
+    {
+      "key": "riva_2022",
+      "name": "Linea di riva 2022–2026",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Linea di riva da mediane Landsat.",
+      "source_config": {
+        "url": "/img/demo/laguna/linee_riva.geojson"
+      },
+      "style_config": {
+        "type": "line",
+        "filter": [
+          "==",
+          [
+            "get",
+            "periodo"
+          ],
+          "2022-2026"
+        ],
+        "paint": {
+          "line-color": "#4FD1E8",
+          "line-width": 2.5
+        },
+        "layout": {
+          "line-cap": "round",
+          "line-join": "round"
+        }
+      }
+    },
+    {
+      "key": "transetti",
+      "name": "Variazione della linea di riva, transetti",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Transetti ogni 100 m, variazione tra 1984–1988 e 2022–2026.",
+      "source_config": {
+        "url": "/img/demo/laguna/transetti_costa.geojson"
+      },
+      "style_config": {
+        "type": "circle",
+        "paint": {
+          "circle-color": [
+            "match",
+            [
+              "get",
+              "classe"
+            ],
+            "avanzamento_forte",
+            "#2CA3CD",
+            "avanzamento",
+            "#7FCDBB",
+            "stabile",
+            "#F0EEE4",
+            "arretramento",
+            "#EB5A3C",
+            "#888888"
+          ],
+          "circle-radius": [
+            "interpolate",
+            [
+              "linear"
+            ],
+            [
+              "zoom"
+            ],
+            8,
+            3.5,
+            9,
+            5,
+            10,
+            7,
+            13,
+            10
+          ],
+          "circle-stroke-color": "#0E2A33",
+          "circle-stroke-width": 0.8
+        }
+      }
+    },
+    {
+      "key": "luoghi",
+      "name": "Luoghi",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Venezia",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.335,
+                  45.438
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Marghera",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.235,
+                  45.468
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Cavallino",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.5,
+                  45.462
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Lido",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.375,
+                  45.39
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Pellestrina",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.312,
+                  45.275
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "bocche",
+      "name": "Bocche di porto",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Bocca di Lido",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.432,
+                  45.423
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Bocca di Malamocco",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.345,
+                  45.335
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Bocca di Chioggia",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.318,
+                  45.232
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "isole_nord",
+      "name": "Isole della laguna nord",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Burano",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.418,
+                  45.4855
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Sant’Erasmo",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.412,
+                  45.457
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "canale",
+      "name": "Canale Malamocco-Marghera",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Canale Malamocco-Marghera",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.24,
+                  45.385
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "settori",
+      "name": "Laguna nord e laguna sud",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Laguna nord",
+                "area": 1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.45,
+                  45.515
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Laguna sud",
+                "area": 1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.235,
+                  45.285
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "arco",
+      "name": "Arco occidentale",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Arco occidentale",
+                "area": 1
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.13,
+                  45.345
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    },
+    {
+      "key": "foci",
+      "name": "Foci dei fiumi",
+      "layer_type": "geojson",
+      "public": true,
+      "visible": false,
+      "description": "Etichette disegnate dalla mappa.",
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Foce del Piave",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.732,
+                  45.531
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Foce del Sile",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.585,
+                  45.478
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Foce del Brenta",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.322,
+                  45.182
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Foce dell’Adige",
+                "area": 0
+              },
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  12.33,
+                  45.151
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "style_config": {
+        "type": "symbol",
+        "layout": {
+          "text-field": [
+            "get",
+            "nome"
+          ],
+          "text-font": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Italic"
+              ]
+            ],
+            [
+              "literal",
+              [
+                "Open Sans Semibold"
+              ]
+            ]
+          ],
+          "text-size": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            15,
+            13
+          ],
+          "text-letter-spacing": [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "area"
+              ],
+              1
+            ],
+            0.12,
+            0
+          ],
+          "text-max-width": 8,
+          "text-padding": 4
+        },
+        "paint": {
+          "text-color": "#FFFFFF",
+          "text-halo-color": "#0E2A33",
+          "text-halo-width": 1.8
+        }
+      }
+    }
+  ]
+}
