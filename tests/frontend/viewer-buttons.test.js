@@ -112,6 +112,16 @@ const page = (secure) => {
     const ecss = read('frontend/css/editor.css');
     check('on a phone the legend goes under the comparison labels', /#story-viewer:has\(\.map-compare-label\) \.viewer-legend \{\s*top: 108px;/.test(ecss));
 
+    // ── Finger-sized buttons on a phone ──
+    const scss = read('frontend/css/style.css');
+    const bar = (scss.match(/#viewer-toolbar \.btn \{[^}]*\}/) || [''])[0];
+    check('toolbar buttons are finger-sized on a phone', /min-width:\s*40px/.test(bar) && /min-height:\s*40px/.test(bar), bar.slice(0, 80));
+    const phone = css.slice(css.indexOf('    #viewer-toolbar { padding: 0 8px; }'), css.indexOf('STORY THEMES'));
+    check('previous and next sit in a row on a phone', /#viewer-nav \{[^}]*flex-direction:\s*row/.test(phone));
+    check('the search box stays inside the screen on a phone', /\.viewer-geocode-input \{[^}]*left:\s*8px;[^}]*right:\s*8px;[^}]*width:\s*auto/.test(phone));
+    check('the card stays clear of the bottom buttons on a phone', /\.viewer-slide \{\s*padding: 60px 12px 72px;/.test(css));
+    check('the index joins that row on a phone', /\.viewer-toc-btn \{ bottom: 16px; right: 108px;/.test(css));
+
     console.log(failures ? `\n${failures} FAILED` : '\nALL VIEWER BUTTON CHECKS PASSED');
     process.exit(failures ? 1 : 0);
 })();

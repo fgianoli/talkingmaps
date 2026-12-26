@@ -935,12 +935,19 @@ body:not(.is-admin) .admin-only { display: none !important; }
     /* Viewer toolbar compact */
     #viewer-toolbar {
         padding: 4px 8px !important;
-        gap: 4px !important;
+        gap: 2px !important;
     }
+    /* Big enough for a finger: at 30 by 28 they were easy to miss */
     #viewer-toolbar .btn {
-        padding: 4px 8px !important;
-        font-size: 12px !important;
+        min-width: 40px;
+        min-height: 40px;
+        padding: 0 !important;
+        font-size: 15px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
+    #viewer-toolbar .viewer-toolbar-right { gap: 2px; }
 
     /* Progress indicator */
     #viewer-progress {

@@ -883,8 +883,9 @@
         font-size: 32px;
     }
 
+    /* The bottom padding keeps the card clear of the row of buttons below */
     .viewer-slide {
-        padding: 60px 12px 30px;
+        padding: 60px 12px 72px;
     }
 
     .viewer-slide-content {
@@ -893,14 +894,37 @@
 
     #viewer-toolbar { padding: 0 8px; }
 
+    /* The search box spans the screen under the toolbar: anchored to its button
+       it started beyond the left edge. 16px keeps iOS from zooming on focus */
+    .viewer-geocode-wrapper { position: static; }
+    .viewer-geocode-input {
+        top: 100%;
+        left: 8px;
+        right: 8px;
+        width: auto;
+    }
+    .viewer-geocode-input input { font-size: 16px; }
+
+    /* The globe and point cloud cards are pinned to the bottom: lift them too */
+    .slide-layout-globe-3d .viewer-slide-content,
+    .slide-layout-potree-3d .viewer-slide-content {
+        bottom: 72px;
+        left: 12px;
+        right: 12px;
+    }
+
+    /* Previous and next sit side by side: stacked, with the index above them,
+       they ran up the right edge and covered the corner of the text card */
     #viewer-nav {
         right: 8px;
         bottom: 16px;
+        flex-direction: row;
+        gap: 6px;
     }
 
     #viewer-nav .btn {
-        width: 40px;
-        height: 40px;
+        width: 44px;
+        height: 44px;
     }
 }
 
@@ -969,9 +993,11 @@
 .viewer-toc-btn { position: fixed; bottom: 128px; right: 18px; z-index: 1000; background: rgba(0,0,0,0.7); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 18px; backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; }
 .viewer-toc-btn:hover { background: rgba(0,0,0,0.9); }
 /* The index sits above the previous/next buttons: at the top it covered the slide
-   counter, the zoom buttons and, on a phone, the edge of the share button */
-@media (max-width: 768px) { .viewer-toc-btn { bottom: 116px; right: 10px; } }
+   counter, the zoom buttons and, on a phone, the edge of the share button.
+   On a phone it sits to their left, in the same row */
+@media (max-width: 768px) { .viewer-toc-btn { bottom: 16px; right: 108px; width: 44px; height: 44px; } }
 #story-viewer.embed-mode.embed-minimal .viewer-toc-btn { bottom: 24px; }
+@media (max-width: 768px) { #story-viewer.embed-mode.embed-minimal .viewer-toc-btn { bottom: 16px; right: 8px; } }
 /* Zoom and compass clear of the toolbar and of the right-hand compare label */
 #viewer-map .maplibregl-ctrl-top-right { top: 96px; }
 .viewer-toc-panel { position: fixed; top: 0; right: -320px; width: 320px; height: 100vh; background: rgba(20,20,30,0.95); backdrop-filter: blur(10px); z-index: 999; transition: right 0.3s ease; padding: 60px 20px 20px; overflow-y: auto; }
