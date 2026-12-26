@@ -155,6 +155,11 @@ Le basemap sono le mappe di sfondo disponibili per tutte le storie.
 - Satellite (ESRI)
 - Light Gray (ESRI), chiara
 - Dark Gray (ESRI), scura
+- Sentinel-2 cloudless 2016 (EOX), satellite
+
+Sentinel-2 cloudless è un mosaico unico di tutta la Terra a 10 m, senza nuvole e con un anno dichiarato, mentre l'immagine ESRI unisce fonti e anni diversi ma arriva a un dettaglio maggiore. Sulle installazioni esistenti viene aggiunta da sola all'aggiornamento.
+
+La versione predefinita è quella del 2016 perché è l'unica con licenza CC BY 4.0. Gli anni successivi, fino al 2025, hanno licenza CC BY-NC-SA 4.0 e non si possono usare a fini commerciali. Chi può usarli li aggiunge come basemap di tipo `xyz` cambiando l'anno nell'indirizzo, per esempio `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg`, e l'anno nell'attribuzione. L'attribuzione a EOX è obbligatoria in ogni caso.
 
 Le due basemap grigie sostituiscono CartoDB Positron e Dark Matter, i cui tasselli ora richiedono una chiave API e arrivano con la scritta "API KEY REQUIRED". Sulle installazioni esistenti la sostituzione avviene da sola all'aggiornamento, e le slide che le usavano restano con uno sfondo chiaro o scuro.
 

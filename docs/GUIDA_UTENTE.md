@@ -212,7 +212,7 @@ Nell'editor, click **👁 Anteprima** per vedere la storia come la vedranno i le
 ### 6.3 Condividere
 
 1. Dashboard → click **⋯** → **Condividi**
-2. Il link di condivisione viene copiato negli appunti
+2. Il link di condivisione viene copiato negli appunti, oppure mostrato in una finestra se il browser non consente la copia
 3. Il link funziona anche per chi non ha un account
 
 ### 6.4 Incorporare (Embed)
@@ -290,6 +290,16 @@ Il pacchetto è una copia ferma al momento dell'esportazione. I contributi dei l
 | **Bottoni ▲▼** | Navigazione in basso a destra |
 | **Icona mappa** | Cambia basemap |
 | **Icona 3D** | Attiva/disattiva vista 3D |
+| **Icona lente** | Cerca un luogo e porta lì la mappa |
+| **Icona stampante** | Apre la slide corrente, mappa e testo, pronta per la stampa |
+| **Icona condividi** | Copia il link della storia |
+| **Bottone indice** | Elenco dei capitoli, in basso a destra sopra i bottoni ▲▼ (storie con capitoli) |
+
+La barra in alto si nasconde dopo qualche secondo. Torna muovendo il puntatore, toccando lo schermo o premendo un tasto, e resta visibile finché il puntatore è sopra.
+
+Se il browser non consente la copia negli appunti, il link compare in una finestra da cui copiarlo a mano. Succede per esempio su un sito servito in `http://` con un browser che blocca la copia.
+
+Tra le basemap c'è anche **Sentinel-2 cloudless 2016 (EOX)**, un mosaico satellitare senza nuvole a 10 m, in aggiunta a **Satellite (ESRI)**.
 
 ## 8. Libreria Media
 

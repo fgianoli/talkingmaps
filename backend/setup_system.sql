@@ -99,7 +99,10 @@ INSERT INTO basemaps (name, type, url, config, position) VALUES
     ('Light Gray (ESRI)', 'xyz', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
      '{"attribution": "&copy; Esri, HERE, Garmin, OpenStreetMap contributors", "maxzoom": 16}', 2),
     ('Dark Gray (ESRI)', 'xyz', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-     '{"attribution": "&copy; Esri, HERE, Garmin, OpenStreetMap contributors", "maxzoom": 16}', 3)
+     '{"attribution": "&copy; Esri, HERE, Garmin, OpenStreetMap contributors", "maxzoom": 16}', 3),
+    -- The 2016 mosaic is the CC BY 4.0 one; later years are CC BY-NC-SA 4.0
+    ('Sentinel-2 cloudless 2016 (EOX)', 'xyz', 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',
+     '{"attribution": "<a href=\"https://s2maps.eu\">Sentinel-2 cloudless</a> by <a href=\"https://eox.at\">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016)", "maxzoom": 15}', 4)
 ON CONFLICT DO NOTHING;
 
 -- Default presets

@@ -913,8 +913,11 @@ define, so readers can tell one kind of report from another at a glance.</p>
     <tr><td><i class="bi bi-map"></i> Map icon</td><td>Switch basemap</td></tr>
     <tr><td><i class="bi bi-badge-3d"></i> 3D icon</td><td>Toggle 2D / 3D view</td></tr>
     <tr><td><i class="bi bi-search"></i> Search icon</td><td>Geocode a place name and fly to it</td></tr>
-    <tr><td><i class="bi bi-share"></i> Share icon</td><td>Copy link to share</td></tr>
+    <tr><td><i class="bi bi-printer"></i> Print icon</td><td>Open the current slide, map and text, ready to print</td></tr>
+    <tr><td><i class="bi bi-share"></i> Share icon</td><td>Copy the story link. Where the browser will not copy, the link is shown to be copied by hand</td></tr>
+    <tr><td><i class="bi bi-list-ul"></i> Index button</td><td>Chapter list, bottom right above the previous/next buttons (stories with chapters)</td></tr>
 </table>
+<p>The toolbar fades after a few seconds. Moving the pointer, touching the screen or pressing a key brings it back, and it stays while the pointer is on it.</p>
 
 <!-- ═══════════════════════════════════════════════════ -->
 <h2 id="media-library">Media Library</h2>
@@ -956,9 +959,11 @@ define, so readers can tell one kind of report from another at a glance.</p>
 <ul>
     <li>OpenStreetMap</li>
     <li>Satellite (ESRI)</li>
-    <li>CartoDB Positron (light)</li>
-    <li>CartoDB Dark Matter (dark)</li>
+    <li>Light Gray (ESRI), light</li>
+    <li>Dark Gray (ESRI), dark</li>
+    <li>Sentinel-2 cloudless 2016 (EOX), satellite</li>
 </ul>
+<p>Sentinel-2 cloudless is a single cloud-free mosaic of the whole Earth at 10 m with a stated year, where the ESRI imagery mixes sources and years but reaches finer detail. The default is the 2016 mosaic because it is the one released under CC BY 4.0. The later years, up to 2025, are CC BY-NC-SA 4.0 and may not be used commercially. Where they may be used, add one as an <code>xyz</code> basemap with the year in the address, for example <code>https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg</code>, and the same year in the attribution. Attribution to EOX is required in every case.</p>
 <p>To add a custom basemap: enter name, type (<code>xyz</code>, <code>wms</code>, <code>wmts</code>), URL, and optional config JSON (attribution, maxzoom, layers for WMS).</p>
 
 <!-- ── Settings ───────────────────────── -->

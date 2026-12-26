@@ -10,7 +10,7 @@ Pensato per giornalisti, ricercatori, studenti e chiunque voglia raccontare stor
 - **Effetti narrativi** – Numeri chiave animati (contatori che salgono da zero allo scroll), transizioni testo parola-per-parola e a cascata, confronto immagini prima/dopo con maniglia trascinabile
 - **Animazione temporale** – Filtra un layer su un campo data e riproducilo nel tempo, con barra play/pausa e scrubber
 - **Narrazione audio** – Traccia audio per slide con controlli di riproduzione, upload dalla libreria media
-- **Mappe 2D** con MapLibre GL JS – Basemap, layer WMS/WMTS/GeoJSON, marker, simbologia avanzata
+- **Mappe 2D** con MapLibre GL JS – Basemap (OpenStreetMap, ESRI, Sentinel-2 cloudless), layer WMS/WMTS/GeoJSON, marker, simbologia avanzata
 - **Raster PMTiles** – Un'intera piramide di tile, raster o vettoriali, in un solo file servito da qualunque hosting statico che risponda alle richieste Range, senza tile server
 - **Confronto a tendina tra layer** – Due date o due prodotti sui due lati della stessa mappa, con etichette proprie, oltre al confronto tra due mappe di base. La maniglia si muove anche da tastiera
 - **Legenda della slide** – Classi, scala di colore continua con le sue tacche e nota, scritte dall'autore per i layer immagine che non hanno simboli da cui ricavarla
