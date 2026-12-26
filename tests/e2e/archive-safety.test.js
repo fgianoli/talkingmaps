@@ -120,5 +120,7 @@ async function upload(token, filename, buf) {
         `${trav.status} ${JSON.stringify(trav.data).slice(0, 140)}`);
 
     console.log('\n' + (failures ? failures + ' FAILURE(S)' : 'ALL ARCHIVE CHECKS PASSED'));
-    process.exit(failures ? 1 : 0);
-})().catch(e => { console.error('THREW:', e.message); process.exit(1); });
+    // exitCode, not exit(): ending the process with connections still open
+    // crashes Node on Windows, after every check had passed
+    process.exitCode = failures ? 1 : 0;
+})().catch(e => { console.error('THREW:', e.message); process.exitCode = 1; });

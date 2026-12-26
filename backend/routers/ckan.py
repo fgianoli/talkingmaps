@@ -4,34 +4,27 @@ Inspired by https://github.com/ondata/ckan-mcp-server
 Allows users to search and import tabular/geographic data from CKAN instances.
 """
 import json
-import ipaddress
-import socket
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException, Query
 import httpx
-from core.security import get_current_user
+from core.security import get_current_user, require_editor
+from core.safe_http import fetch_validated, is_public_http_url
 
 router = APIRouter()
 
 
 def _is_safe_url(url: str) -> bool:
-    """Block SSRF: reject private IPs, localhost, and non-http schemes."""
-    try:
-        parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https"):
-            return False
-        hostname = parsed.hostname
-        if not hostname:
-            return False
-        if hostname in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
-            return False
-        for info in socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM):
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                return False
-        return True
-    except Exception:
-        return False
+    """Block SSRF: only http(s) URLs whose host is on the public internet."""
+    return is_public_http_url(url)
+
+
+# How much of a remote resource is read into memory before giving up
+MAX_RESOURCE_BYTES = 60 * 1024 * 1024
+
+
+def _check_size(resp) -> None:
+    if len(resp.content) > MAX_RESOURCE_BYTES:
+        raise HTTPException(status_code=502, detail="La risorsa è troppo grande per essere importata")
 
 
 # Well-known CKAN portals. Each URL is the CKAN root, i.e. the prefix that answers
@@ -143,8 +136,8 @@ async def search_datasets(
         params["fq"] = f"res_format:{format_filter.upper()}"
 
     try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
-            resp = await client.get(api_url, params=params)
+        async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+            resp = await fetch_validated(client, api_url, _is_safe_url, params=params)
             data = _parse_ckan_response(resp, portal_url)
             if not data.get("success"):
                 raise HTTPException(status_code=502, detail="Il portale ha rifiutato la ricerca")
@@ -186,8 +179,9 @@ async def get_resource(
     if not _is_safe_url(url):
         raise HTTPException(status_code=400, detail="URL non consentito (indirizzo privato o non valido)")
     try:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-            resp = await client.get(url)
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            resp = await fetch_validated(client, url, _is_safe_url)
+            _check_size(resp)
             if resp.status_code >= 400:
                 raise HTTPException(
                     status_code=502,
@@ -238,10 +232,54 @@ async def get_resource(
         raise HTTPException(status_code=502, detail=f"Errore fetch risorsa: {str(e)}")
 
 
+async def _resolve_ogc_service(url: str, fmt: str, requested: str) -> tuple[str, str]:
+    """Turn a WMS/WFS resource URL into (service base URL, layer or feature type).
+
+    The layer comes, in order, from what the caller asked for, from the URL's own
+    layers / typeName parameter, or from the first entry of the capabilities.
+    """
+    from urllib.parse import parse_qsl, urlencode
+    from routers.wfs_proxy import _parse_capabilities
+
+    parsed = urlparse(url)
+    pairs = parse_qsl(parsed.query, keep_blank_values=True)
+    lowered = {k.lower(): v for k, v in pairs}
+    # Keep only the parameters that are part of the address (a MapServer "map=",
+    # say); the request itself is rebuilt by whoever uses the layer
+    ogc_params = {"service", "request", "version", "layers", "typename", "typenames", "styles", "format",
+                  "outputformat", "srs", "crs", "srsname", "bbox", "width", "height", "transparent", "count",
+                  "maxfeatures"}
+    kept = [(k, v) for k, v in pairs if k.lower() not in ogc_params]
+    base_url = parsed._replace(query=urlencode(kept), fragment="").geturl()
+
+    layer = (requested or "").strip()
+    if not layer:
+        layer = (lowered.get("typenames") or lowered.get("typename") or "") if fmt == "WFS" else lowered.get("layers", "")
+        layer = layer.split(",")[0].strip()
+    if layer:
+        return base_url, layer
+
+    caps = {"SERVICE": fmt, "REQUEST": "GetCapabilities"}
+    caps_url = base_url + ("&" if "?" in base_url else "?") + urlencode(caps)
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            resp = await fetch_validated(client, caps_url, _is_safe_url)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail=f"Il servizio {fmt} non risponde: {e}")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"Il servizio {fmt} ha risposto {resp.status_code}")
+    available = _parse_capabilities(resp.text, fmt)
+    if not available:
+        raise HTTPException(status_code=422, detail=f"Il servizio {fmt} non elenca nessun layer")
+    return base_url, available[0]["name"]
+
+
 @router.post("/import-as-layer")
 async def import_as_layer(
     body: dict,
-    user: dict = Depends(get_current_user),
+    # Creating a layer is an editor's action here as everywhere else; this one
+    # route let a read-only account do it
+    user: dict = Depends(require_editor),
 ):
     """
     Import a CKAN resource directly as a TalkingMaps layer.
@@ -266,18 +304,32 @@ async def import_as_layer(
 
     async with AsyncSessionLocal() as db:
         if fmt in ("WMS", "WFS"):
-            # Create WMS layer
+            # A portal lists an OGC service by the address of its capabilities
+            # document, query string and all, and says nothing about which layer
+            # to draw. Both used to be stored as they came, as a WMS layer with no
+            # layer name — and a WFS as a WMS too — so neither could ever render.
+            base_url, layer_name = await _resolve_ogc_service(url, fmt, body.get("layers") or "")
+            if fmt == "WFS":
+                layer_type = "wfs"
+                source = {"url": base_url, "typeName": layer_name, "maxFeatures": 2000}
+                style = {"type": "circle", "paint": {"circle-radius": 5, "circle-color": "#4f6df5",
+                                                    "circle-stroke-width": 1, "circle-stroke-color": "#ffffff"}}
+            else:
+                layer_type = "wms"
+                source = {"url": base_url, "layers": layer_name}
+                style = {}
             result = await db.execute(sql_text(
-                """INSERT INTO layers (name, layer_type, source_config, owner_id, public)
-                   VALUES (:name, 'wms', CAST(:src AS jsonb), :owner, FALSE) RETURNING id"""
-            ), {"name": name, "src": json.dumps({"url": url, "layers": body.get("layers", "")}), "owner": user["id"]})
+                """INSERT INTO layers (name, layer_type, source_config, style_config, owner_id, public)
+                   VALUES (:name, :lt, CAST(:src AS jsonb), CAST(:style AS jsonb), :owner, FALSE) RETURNING id"""
+            ), {"name": name, "lt": layer_type, "src": json.dumps(source), "style": json.dumps(style), "owner": user["id"]})
             layer_id = result.fetchone()[0]
             await db.commit()
-            return {"id": layer_id, "type": "wms"}
+            return {"id": layer_id, "type": layer_type, "layer": layer_name}
 
         # Fetch the data
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-            resp = await client.get(url)
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            resp = await fetch_validated(client, url, _is_safe_url)
+            _check_size(resp)
             if resp.status_code >= 400:
                 raise HTTPException(
                     status_code=502,
@@ -329,13 +381,21 @@ async def import_as_layer(
         filename = f"{uuid.uuid4().hex}.geojson"
         filepath = os.path.join(settings.UPLOAD_DIR, "layers", filename)
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
-        async with aiofiles.open(filepath, "w") as f:
-            await f.write(json.dumps(geojson))
+        geojson_text = json.dumps(geojson)
+        from core.database import AsyncSessionSystem
+        from core.quota import check_quota, add_usage
+        async with AsyncSessionSystem() as system_db:
+            size = len(geojson_text.encode("utf-8"))
+            await check_quota(system_db, user["id"], size)
+            async with aiofiles.open(filepath, "w", encoding="utf-8") as f:
+                await f.write(geojson_text)
+            await add_usage(system_db, user["id"], size)
 
         # Detect geometry type
         geom_type = "point"
         if geojson.get("features"):
-            gt = geojson["features"][0].get("geometry", {}).get("type", "").lower()
+            first = next((f.get("geometry") for f in geojson["features"] if isinstance(f, dict) and f.get("geometry")), None) or {}
+            gt = str(first.get("type") or "").lower()
             if "polygon" in gt:
                 geom_type = "polygon"
             elif "line" in gt:

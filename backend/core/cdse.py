@@ -12,6 +12,7 @@ development fallback so the flow can be exercised without the per-user UI in
 place; a deployment is expected to leave them empty.
 """
 
+import hashlib
 import logging
 import time
 
@@ -32,21 +33,29 @@ PROCESS_URL = f"{SENTINEL_HUB_BASE}/api/v1/process"
 # leaves with a token that expires while it is in flight.
 _EXPIRY_MARGIN_SECONDS = 60
 
-# Keyed by client id. Values are (token, expires_at). The secret is never stored.
+# Values are (token, expires_at). The key is a digest of the client id *and* its
+# secret: keyed by id alone, anyone who typed somebody else's client id with a
+# made-up secret was handed that person's live token from the cache.
 _token_cache: dict[str, tuple[str, float]] = {}
+# client id -> cache keys issued for it, so forget_token() can drop them
+_keys_by_client: dict[str, set[str]] = {}
+
+
+def _cache_key(client_id: str, client_secret: str) -> str:
+    return hashlib.sha256(f"{client_id}\x00{client_secret}".encode()).hexdigest()
 
 
 class CdseError(RuntimeError):
     """Raised when CDSE refuses a request. The message is safe to show a user."""
 
 
-def _cache_get(client_id: str) -> str | None:
-    entry = _token_cache.get(client_id)
+def _cache_get(key: str) -> str | None:
+    entry = _token_cache.get(key)
     if not entry:
         return None
     token, expires_at = entry
     if time.monotonic() >= expires_at - _EXPIRY_MARGIN_SECONDS:
-        _token_cache.pop(client_id, None)
+        _token_cache.pop(key, None)
         return None
     return token
 
@@ -60,7 +69,8 @@ async def get_access_token(client_id: str, client_secret: str) -> str:
     if not client_id or not client_secret:
         raise CdseError("Credenziali CDSE mancanti. Impostale nel tuo profilo.")
 
-    cached = _cache_get(client_id)
+    key = _cache_key(client_id, client_secret)
+    cached = _cache_get(key)
     if cached:
         return cached
 
@@ -99,14 +109,16 @@ async def get_access_token(client_id: str, client_secret: str) -> str:
         lifetime = float(expires_in)
     except (TypeError, ValueError):
         lifetime = 600.0
-    _token_cache[client_id] = (token, time.monotonic() + lifetime)
+    _token_cache[key] = (token, time.monotonic() + lifetime)
+    _keys_by_client.setdefault(client_id, set()).add(key)
 
     return token
 
 
 def forget_token(client_id: str) -> None:
     """Drop a cached token — call when a user changes or removes their credentials."""
-    _token_cache.pop(client_id, None)
+    for key in _keys_by_client.pop(client_id, set()):
+        _token_cache.pop(key, None)
 
 
 def dev_credentials() -> tuple[str, str]:

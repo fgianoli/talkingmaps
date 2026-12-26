@@ -1,13 +1,13 @@
 import os
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db, get_system_db
-from core.security import get_current_user, require_admin
+from core.security import get_current_user, get_current_user_optional, require_admin
 from core.config import settings
 from core.safe_files import safe_extension
 
@@ -96,16 +96,26 @@ async def _enrich_author_names(contributions: list[dict], system_db: AsyncSessio
 @router.get("/story/{story_id}")
 async def list_approved_contributions(
     story_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     system_db: AsyncSession = Depends(get_system_db),
+    user: dict | None = Depends(get_current_user_optional),
 ):
     """List approved contributions for a story (public, no auth needed)."""
     # Verify story exists
     story_check = await db.execute(
-        text("SELECT id FROM stories WHERE id = :sid"), {"sid": story_id}
+        text("SELECT * FROM stories WHERE id = :sid"), {"sid": story_id}
     )
-    if not story_check.fetchone():
+    story_row = story_check.mappings().fetchone()
+    if not story_row:
         raise HTTPException(status_code=404, detail="Storia non trovata")
+    # Whoever may read the story may read what was contributed to it, and nobody
+    # else: this list used to answer for private and unpublished stories too
+    from routers.stories import _authorize_read
+    await _authorize_read(
+        db, dict(story_row), user, request.query_params.get("share"),
+        request.headers.get("x-story-password"),
+    )
 
     result = await db.execute(text(
         """SELECT id, story_id, author_id, author_name, title, description,
@@ -132,6 +142,7 @@ async def create_contribution(
     description: Optional[str] = Form(None),
     category: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
+    request: Request = None,
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     system_db: AsyncSession = Depends(get_system_db),
@@ -149,6 +160,12 @@ async def create_contribution(
     if isinstance(story_settings, str):
         import json
         story_settings = json.loads(story_settings)
+    from routers.stories import _authorize_read
+    full_row = await db.execute(text("SELECT * FROM stories WHERE id = :sid"), {"sid": story_id})
+    await _authorize_read(
+        db, dict(full_row.mappings().fetchone()), user, request.query_params.get("share"),
+        request.headers.get("x-story-password"),
+    )
     if story_settings.get("participatory_enabled") != True and str(story_settings.get("participatory_enabled", "")).lower() != "true":
         raise HTTPException(status_code=403, detail="La modalità partecipativa non è attiva per questa storia")
 

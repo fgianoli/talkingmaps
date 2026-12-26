@@ -115,6 +115,20 @@ const Dashboard = {
         // Titles are looked up by id rather than interpolated into an inline handler:
         // HTML escaping cannot protect a JS string context inside onclick="..."
         this._storyTitles = Object.fromEntries(stories.map(s => [s.id, s.title || '']));
+        // The fields below are written into attributes and inline handlers, where
+        // escaping text is not enough. Each is cut down to the few values it can
+        // legitimately hold before any card is built: a cover address with a
+        // quote in it used to become markup in every visitor's dashboard.
+        const safeCover = u => (/^(https?:\/\/|\/(?!\/)|img\/|uploads\/)[^\s"'<>()\\]*$/i.test(u || '') ? u : '');
+        stories = stories.map(s => ({
+            ...s,
+            id: parseInt(s.id, 10),
+            cover_image: safeCover(s.cover_image),
+            status: ['draft', 'published', 'archived'].includes(s.status) ? s.status : 'draft',
+            visibility: ['private', 'public', 'unlisted'].includes(s.visibility) ? s.visibility : 'private',
+            share_token: /^[A-Za-z0-9-]{1,64}$/.test(s.share_token || '') ? s.share_token : '',
+            view_count: s.view_count === undefined ? undefined : (parseInt(s.view_count, 10) || 0),
+        }));
         return stories.map(s => {
             const isCollab = s.collab_role && s.author_id !== currentUserId;
             const isCollabEditor = isCollab && s.collab_role === 'editor';
@@ -133,7 +147,7 @@ const Dashboard = {
                     <p>${App.escHtml(s.description || t('story.no_desc'))}</p>
                 </div>
                 <div class="tm-card-footer">
-                    <span>${s.author_name || ''} · ${App.formatDate(s.updated_at)}${s.view_count !== undefined ? ` · <i class="bi bi-eye"></i> ${s.view_count}` : ''}</span>
+                    <span>${App.escHtml(s.author_name || '')} · ${App.formatDate(s.updated_at)}${s.view_count !== undefined ? ` · <i class="bi bi-eye"></i> ${s.view_count}` : ''}</span>
                     <div>
                         <button class="btn btn-sm btn-outline-light" onclick="Dashboard._viewStory(${s.id})" title="${t('action.view')}">
                             <i class="bi bi-eye"></i>
@@ -149,7 +163,7 @@ const Dashboard = {
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._duplicateStory(${s.id});return false"><i class="bi bi-copy me-2"></i>${t('action.duplicate')}</a></li>` : ''}
                                     ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._shareStory('${s.share_token}');return false"><i class="bi bi-share me-2"></i>${t('action.share')}</a></li>` : ''}
-                                    ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._publishStory(${s.id}, '${s.status}');return false">
+                                    ${isOwner ? `<li><a class="dropdown-item" href="#" onclick="Dashboard._publishStory(${s.id}, '${s.status}', '${App.escHtml(s.visibility || 'private')}');return false">
                                         <i class="bi bi-${s.status === 'published' ? 'archive' : 'send'} me-2"></i>
                                         ${s.status === 'published' ? t('action.archive') : t('action.publish')}
                                     </a></li>` : ''}
@@ -168,8 +182,8 @@ const Dashboard = {
 
     async _viewStory(id) {
         try {
-            const data = await Api.getStoryFull(id);
-            StoryViewer.load(data);
+            const data = await App._withStoryPassword(id, () => Api.getStoryFull(id));
+            if (data) StoryViewer.load(data);
         } catch (err) {
             App.toast(err.message, 'danger');
         }
@@ -193,11 +207,33 @@ const Dashboard = {
         } catch (err) { App.toast(err.message, 'danger'); }
     },
 
-    async _publishStory(id, currentStatus) {
+    async _publishStory(id, currentStatus, currentVisibility) {
+        const t = I18n.t.bind(I18n);
         const newStatus = currentStatus === 'published' ? 'archived' : 'published';
-        const newVis = newStatus === 'published' ? 'public' : 'private';
+        const update = { status: newStatus };
+        if (newStatus === 'published') {
+            // Publishing asks who may see the story, starting from what its
+            // author chose when creating it. It used to force "public", which
+            // listed on the home page a story meant only for people with the link.
+            const start = currentVisibility === 'unlisted' ? 'unlisted' : 'public';
+            const chosen = await App.modal({
+                title: t('story.publish_title'),
+                body: `
+                    <p style="font-size:13px;color:var(--tm-text-muted)">${t('story.publish_how')}</p>
+                    <select class="form-select" id="modal-publish-visibility">
+                        <option value="public" ${start === 'public' ? 'selected' : ''}>${t('story.visibility_public')} — ${t('story.publish_public_hint')}</option>
+                        <option value="unlisted" ${start === 'unlisted' ? 'selected' : ''}>${t('story.visibility_unlisted')} — ${t('story.publish_unlisted_hint')}</option>
+                    </select>`,
+                confirmText: t('action.publish'),
+                onConfirm: () => document.getElementById('modal-publish-visibility')?.value || start,
+            });
+            if (!chosen) return;
+            update.visibility = chosen;
+        }
+        // Archiving leaves the visibility alone: an archived story is not readable
+        // by the public whatever it says, and publishing it again keeps the choice.
         try {
-            await Api.updateStory(id, { status: newStatus, visibility: newVis });
+            await Api.updateStory(id, update);
             App.toast(newStatus === 'published' ? I18n.t('story.published') : I18n.t('story.archived'), 'success');
             this.load();
         } catch (err) { App.toast(err.message, 'danger'); }
@@ -260,7 +296,7 @@ const Dashboard = {
                         <div class="layer-card">
                             <div class="d-flex justify-content-between align-items-start mb-2">
                                 <h4>${App.escHtml(l.name)}</h4>
-                                <span class="layer-type-badge">${l.layer_type}</span>
+                                <span class="layer-type-badge">${App.escHtml(l.layer_type)}</span>
                             </div>
                             <p class="text-muted" style="font-size:13px;margin:0">${App.escHtml(l.description || t('story.no_desc'))}</p>
                             <div class="d-flex justify-content-between align-items-center mt-2">
@@ -369,6 +405,8 @@ const Dashboard = {
                                 <td>
                                     <button class="btn btn-sm btn-outline-light" onclick="Dashboard._toggleUserActive(${u.id})"><i class="bi bi-${u.active ? 'pause' : 'play'}"></i></button>
                                     <button class="btn btn-sm btn-outline-light" onclick="Dashboard._resetUserPw(${u.id})"><i class="bi bi-key"></i></button>
+                                    <button class="btn btn-sm btn-outline-light" onclick="Dashboard._setUserQuota(${u.id}, ${u.storage_limit_mb ? Number(u.storage_limit_mb) : 'null'})"
+                                            title="${t('users.quota_title')}: ${Math.round(Number(u.storage_used_mb) || 0)} / ${Math.round(Number(u.storage_limit_effective_mb) || 0)} MB${u.storage_limit_mb ? '' : ' (' + t('users.quota_default') + ')'}"><i class="bi bi-hdd"></i></button>
                                 </td>
                             </tr>
                         `).join('')}
@@ -419,6 +457,23 @@ const Dashboard = {
         catch (err) { App.toast(err.message, 'danger'); }
     },
 
+    async _setUserQuota(id, current) {
+        const t = I18n.t.bind(I18n);
+        const answer = await App.prompt(t('users.quota_prompt'), current ? String(current) : '', { title: t('users.quota_title') });
+        if (answer === null || answer === undefined) return;
+        const trimmed = String(answer).trim();
+        const limit = trimmed === '' ? null : Number(trimmed.replace(',', '.'));
+        if (limit !== null && (!isFinite(limit) || limit <= 0)) {
+            App.toast(t('users.quota_invalid'), 'warning');
+            return;
+        }
+        try {
+            await Api.setStorageLimit(id, limit);
+            App.toast(t('users.quota_saved'), 'success');
+            this.loadUsers();
+        } catch (err) { App.toast(err.message, 'danger'); }
+    },
+
     async _resetUserPw(id) {
         const pw = await App.prompt(I18n.t('users.new_password'), '', { title: I18n.t('users.reset_pw'), type: 'password' });
         if (!pw) return;
@@ -447,7 +502,7 @@ const Dashboard = {
                         <div class="basemap-card ${b.active ? '' : 'inactive'}">
                             <div class="d-flex justify-content-between align-items-start">
                                 <h4>${App.escHtml(b.name)}</h4>
-                                <span class="basemap-type">${b.type}</span>
+                                <span class="basemap-type">${App.escHtml(b.type)}</span>
                             </div>
                             <div class="basemap-url">${App.escHtml(b.url)}</div>
                             <div class="d-flex justify-content-between align-items-center mt-2">
@@ -524,14 +579,21 @@ const Dashboard = {
 
         let aiSettings = {};
         let providers = {};
+        let cdseSettings = {};
         try {
-            [aiSettings, providers] = await Promise.all([
+            [aiSettings, providers, cdseSettings] = await Promise.all([
                 Api.getAISettings().catch(() => ({})),
                 Api.getAIProviders().catch(() => ({})),
+                Api.getCdseSettings().catch(() => ({})),
             ]);
         } catch {}
 
-        const u = App.user || {};
+        // The full profile comes from the server. This read App.user, which nothing
+        // ever sets: the page showed blank fields, and saving it then wrote an
+        // empty name and an empty e-mail over the real ones.
+        let u = {};
+        try { u = await Api.me(); } catch { u = Api.getUser() || {}; }
+        this._profile = u;
         const memberDate = u.created_at ? new Date(u.created_at).toLocaleDateString(I18n.getLang(), { year: 'numeric', month: 'long', day: 'numeric' }) : '—';
         const roleBadgeColor = u.role === 'admin' ? 'danger' : u.role === 'editor' ? 'primary' : 'secondary';
         const storagePct = u.storage_limit_mb ? Math.min(100, Math.round((u.storage_used_mb || 0) / u.storage_limit_mb * 100)) : 0;
@@ -702,6 +764,54 @@ const Dashboard = {
                     </div>
                 </div>
 
+                <!-- Copernicus (CDSE) -->
+                <div class="card mt-3" style="background:var(--tm-surface);border:1px solid var(--tm-border);border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.15)">
+                    <div class="card-body" style="padding:20px 24px">
+                        <h6 class="mb-1"><i class="bi bi-globe-europe-africa me-2"></i>${t('cdse.title')}</h6>
+                        <p class="text-muted mb-3" style="font-size:12px">${t('cdse.intro')}</p>
+
+                        <div class="mb-3">
+                            <label class="form-label d-flex align-items-center gap-2">
+                                ${t('cdse.client_id')}
+                                ${cdseSettings.client_id_set ? '<span class="badge bg-success">✓</span>' : '<span class="badge bg-secondary">—</span>'}
+                            </label>
+                            <input type="text" class="form-control" id="cdse-client-id"
+                                   placeholder="sh-…" value="${App.escHtml(cdseSettings.client_id || '')}"
+                                   style="border-radius:10px">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label d-flex align-items-center gap-2">
+                                ${t('cdse.client_secret')}
+                                ${cdseSettings.client_secret_set ? '<span class="badge bg-success">✓</span>' : '<span class="badge bg-secondary">—</span>'}
+                            </label>
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="cdse-client-secret"
+                                       placeholder="${cdseSettings.client_secret_set ? App.escHtml(cdseSettings.client_secret) : t('account.key_placeholder')}"
+                                       value="" style="border-radius:10px 0 0 10px">
+                                <button class="btn btn-outline-secondary" type="button" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" style="border-radius:0 10px 10px 0">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <small class="text-muted">${t('cdse.secret_hint')}</small>
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-primary" onclick="Dashboard._saveCdseSettings()" style="border-radius:10px">
+                                <i class="bi bi-check-lg"></i> ${t('action.save')}
+                            </button>
+                            <button class="btn btn-outline-secondary" id="cdse-test-btn" onclick="Dashboard._testCdseCredentials()" style="border-radius:10px" ${cdseSettings.client_secret_set ? '' : 'disabled'}>
+                                <i class="bi bi-plug"></i> ${t('cdse.test')}
+                            </button>
+                        </div>
+
+                        <div class="alert mt-3" style="background:rgba(31,111,92,0.12);border:1px solid rgba(31,111,92,0.35);color:var(--tm-text);font-size:12px;border-radius:12px">
+                            <i class="bi bi-info-circle"></i> ${t('cdse.quota_notice')}
+                            <a href="/docs.html#cdse" target="_blank">${t('cdse.how_to')}</a>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Storage -->
                 <div class="card mt-3" style="background:var(--tm-surface);border:1px solid var(--tm-border);border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.15)">
                     <div class="card-body" style="padding:20px 24px">
@@ -739,9 +849,9 @@ const Dashboard = {
         const email = document.getElementById('profile-email')?.value || '';
         try {
             await Api.updateProfile({ display_name: displayName, email });
-            if (App.user) {
-                App.user.display_name = displayName;
-                App.user.email = email;
+            if (this._profile) {
+                this._profile.display_name = displayName;
+                this._profile.email = email;
             }
             App.toast(I18n.t('account.profile_saved'), 'success');
         } catch (err) {
@@ -760,7 +870,7 @@ const Dashboard = {
                 if (App.user) App.user.avatar = result.avatar;
                 const avatarDiv = document.getElementById('account-avatar');
                 if (avatarDiv) {
-                    avatarDiv.innerHTML = `<img src="${result.avatar}" style="width:100%;height:100%;object-fit:cover" alt="avatar">`;
+                    avatarDiv.innerHTML = `<img src="${App.escHtml(result.avatar)}" style="width:100%;height:100%;object-fit:cover" alt="avatar">`;
                 }
                 App.toast(I18n.t('account.profile_saved'), 'success');
             } catch (err) {
@@ -777,7 +887,10 @@ const Dashboard = {
         if (!current || !newPw) return App.toast('Fill in all fields', 'warning');
         if (newPw !== confirm) return App.toast('Passwords do not match', 'warning');
         try {
-            await Api.changePassword(current, newPw);
+            const changed = await Api.changePassword(current, newPw);
+            // Every other session of this account has just been closed; this one
+            // carries on with the token that came back
+            if (changed && changed.access_token) Api.setSession(changed.access_token, Api.getUser());
             App.toast(I18n.t('account.ai_saved'), 'success');
             document.getElementById('pw-current').value = '';
             document.getElementById('pw-new').value = '';
@@ -801,6 +914,39 @@ const Dashboard = {
             this.loadAccount(); // Refresh to show updated status
         } catch (err) {
             App.toast(err.message, 'danger');
+        }
+    },
+
+    async _saveCdseSettings() {
+        const data = {
+            client_id: document.getElementById('cdse-client-id')?.value || '',
+            client_secret: document.getElementById('cdse-client-secret')?.value || '',
+        };
+        try {
+            await Api.updateCdseSettings(data);
+            App.toast(I18n.t('cdse.saved'), 'success');
+            this.loadAccount();
+        } catch (err) {
+            App.toast(err.message, 'danger');
+        }
+    },
+
+    async _testCdseCredentials() {
+        const btn = document.getElementById('cdse-test-btn');
+        const original = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> ' + I18n.t('cdse.testing');
+        }
+        try {
+            // Deliberately a real catalogue search, not just a token: credentials that
+            // buy a token but authorise nothing look identical until something is asked.
+            const res = await Api.testCdseCredentials();
+            App.toast(res.detail || I18n.t('cdse.test_ok'), 'success');
+        } catch (err) {
+            App.toast(err.message || I18n.t('cdse.test_failed'), 'danger');
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = original; }
         }
     },
 
@@ -890,7 +1036,7 @@ const Dashboard = {
                     <button class="btn btn-sm btn-outline-secondary" id="mod-back">
                         <i class="bi bi-arrow-left"></i>
                     </button>
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> ${I18n.t('contrib.moderation')} — ${DOMPurify.sanitize(storyTitle)}</h5>
+                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> ${I18n.t('contrib.moderation')} — ${App.escHtml(storyTitle)}</h5>
                 </div>
                 <div class="btn-group btn-group-sm mb-3" id="mod-filters">
                     <button class="btn btn-outline-primary active" data-status="">${I18n.t('dash.all')}</button>
@@ -922,20 +1068,20 @@ const Dashboard = {
                     <div class="moderation-item" data-id="${c.id}">
                         <div class="mod-item-header">
                             <span class="badge bg-${c.status === 'approved' ? 'success' : c.status === 'rejected' ? 'danger' : 'warning'}">${I18n.t('contrib.status_' + c.status)}</span>
-                            <strong>${DOMPurify.sanitize(c.title)}</strong>
-                            ${c.category ? `<span class="badge bg-secondary">${DOMPurify.sanitize(c.category)}</span>` : ''}
+                            <strong>${App.escHtml(c.title)}</strong>
+                            ${c.category ? `<span class="badge bg-secondary">${App.escHtml(c.category)}</span>` : ''}
                         </div>
                         <div class="mod-item-body">
                             <div class="mod-item-info">
                                 <small class="text-muted">
-                                    <i class="bi bi-person"></i> ${DOMPurify.sanitize(c.author_display_name || c.author_name || '—')}
+                                    <i class="bi bi-person"></i> ${App.escHtml(c.author_display_name || c.author_name || '—')}
                                     &nbsp;|&nbsp;
                                     <i class="bi bi-geo-alt"></i> ${c.lat?.toFixed(4)}, ${c.lng?.toFixed(4)}
                                     &nbsp;|&nbsp;
                                     <i class="bi bi-clock"></i> ${new Date(c.created_at).toLocaleString()}
                                 </small>
-                                ${c.description ? `<p class="mb-1 small">${DOMPurify.sanitize(c.description)}</p>` : ''}
-                                ${c.admin_note ? `<div class="small text-info"><i class="bi bi-chat-dots"></i> ${DOMPurify.sanitize(c.admin_note)}</div>` : ''}
+                                ${c.description ? `<p class="mb-1 small">${App.escHtml(c.description)}</p>` : ''}
+                                ${c.admin_note ? `<div class="small text-info"><i class="bi bi-chat-dots"></i> ${App.escHtml(c.admin_note)}</div>` : ''}
                             </div>
                             ${c.media_url ? `<div class="mod-item-media">
                                 ${c.media_type === 'image' ? `<img src="${App.escHtml(c.thumbnail_url || c.media_url)}" alt="" class="mod-media-open" data-media-url="${App.escHtml(c.media_url)}">` :
@@ -968,6 +1114,8 @@ const Dashboard = {
                 listEl.querySelectorAll('.mod-reject').forEach(btn => {
                     btn.onclick = async () => {
                         const note = prompt(I18n.t('contrib.reject_reason') || 'Reason:');
+                        // Cancel means "do not reject", not "reject with no reason"
+                        if (note === null) return;
                         await Api.moderateContribution(parseInt(btn.dataset.id), 'rejected', note);
                         App.toast(I18n.t('contrib.status_rejected'), 'info');
                         loadContributions(currentFilter);
@@ -982,7 +1130,7 @@ const Dashboard = {
                     };
                 });
             } catch (err) {
-                document.getElementById('mod-list').innerHTML = `<div class="text-danger">${err.message}</div>`;
+                document.getElementById('mod-list').innerHTML = `<div class="text-danger">${App.escHtml(err.message)}</div>`;
             }
         };
 

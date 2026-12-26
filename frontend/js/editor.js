@@ -27,6 +27,18 @@ const StoryEditor = {
     },
 
     destroy() {
+        // Whatever is still in the panel goes to the server first. Autosave runs
+        // every 15 seconds, so leaving for the dashboard inside that window used
+        // to drop the last edits. The panel is read synchronously, before anything
+        // below is torn down; only the request itself outlives this call.
+        if (this._storyId && this._slides.length) {
+            this._saveCurrentSlideProps().catch(() => {});
+        }
+        this._propsSlideId = null;
+        this._loadingStoryId = null;
+        this._addMarkerMode = false;
+        this._editorCesiumActive = false;
+
         // Stop autosave timer
         clearInterval(this._autosaveTimer);
         this._autosaveTimer = null;
@@ -60,12 +72,27 @@ const StoryEditor = {
     },
 
     async load(storyId) {
+        // Setting the hash below fires "hashchange", whose handler calls load()
+        // again for the same story. The second pass used to render a second editor
+        // over the first without tearing it down: the drawing tools stayed bound
+        // to the orphaned map and stopped working, and every pass added one more
+        // Ctrl+Z listener.
+        if (this._loadingStoryId === storyId) return;
+        this._loadingStoryId = storyId;
+
+        // Opening a story over one that is already open (a version restore, a
+        // second story): save it and let go of its map first
+        if (this._map || this._autosaveTimer) this.destroy();
+        this._loadingStoryId = storyId;
+
         this._storyId = storyId;
         App.showPanel('editor');
-        window.location.hash = `#/edit/${storyId}`;
+        if (window.location.hash !== `#/edit/${storyId}`) window.location.hash = `#/edit/${storyId}`;
 
         try {
             const data = await Api.getStoryFull(storyId);
+            // The author may have left for another page while this was loading
+            if (this._loadingStoryId !== storyId || App.currentPanel !== 'editor') return;
             this._story = data.story;
             this._slides = data.slides;
             this._layers = data.layers;
@@ -78,6 +105,9 @@ const StoryEditor = {
             }, 600);
         } catch (err) {
             App.toast(I18n.t('error') + ': ' + err.message, 'danger');
+        } finally {
+            // Allow the same story to be loaded again later (after a restore)
+            setTimeout(() => { if (this._loadingStoryId === storyId) this._loadingStoryId = null; }, 0);
         }
     },
 
@@ -106,6 +136,12 @@ const StoryEditor = {
                         </button>
                         <button class="btn btn-sm btn-outline-light" id="editor-embed-config" title="${t('editor.embed_config')}">
                             <i class="bi bi-code-slash"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-light" id="editor-publishing" title="${t('extras.publishing')}">
+                            <i class="bi bi-shield-lock"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-light" id="editor-translations" title="${t('extras.translations')}">
+                            <i class="bi bi-translate"></i>
                         </button>
                         <button class="btn btn-sm btn-outline-light" id="editor-versions" title="${t('editor.versions')}">
                             <i class="bi bi-clock-history"></i>
@@ -305,6 +341,17 @@ const StoryEditor = {
                                 </button>
                             </div>
                         </div>
+                        <div class="mb-3">
+                            <label class="form-label"><i class="bi bi-file-earmark-zip"></i> ${t('editor.static_export')}</label>
+                            <small class="text-muted d-block mb-2">${t('editor.static_export_desc')}</small>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="share-static-vendor" checked>
+                                <label class="form-check-label small" for="share-static-vendor">${t('editor.static_export_vendor')}</label>
+                            </div>
+                            <button class="btn btn-outline-primary" id="share-static-export" onclick="StaticExport.download(${parseInt(this._storyId, 10)}, this, { vendor: document.getElementById('share-static-vendor').checked })">
+                                <i class="bi bi-download"></i> ${t('editor.static_export_btn')}
+                            </button>
+                        </div>
                         <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.share_note')}</small>
                     </div>
                     <div class="tab-pane fade" id="share-tab-collab">
@@ -427,7 +474,7 @@ const StoryEditor = {
                 </div>
             `).join('');
         } catch (err) {
-            listEl.innerHTML = `<div class="text-muted small">${err.message}</div>`;
+            listEl.innerHTML = `<div class="text-muted small">${App.escHtml(err.message)}</div>`;
         }
     },
 
@@ -472,7 +519,7 @@ const StoryEditor = {
                 versionsList += `
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <div>
-                            <strong>v${v.version_number}</strong> — ${App.escHtml(v.message || '')}
+                            <strong>v${App.escHtml(v.version_number)}</strong> — ${App.escHtml(v.message || '')}
                             <br><small class="text-muted">${date}</small>
                         </div>
                         <button class="btn btn-sm btn-outline-warning tm-restore-version" data-vid="${v.id}">
@@ -617,13 +664,14 @@ const StoryEditor = {
                 Cesium3D.init('editor-cesium', {
                     ionToken: settings.cesium_ion_token || '',
                     camera: {
-                        position: [
-                            slide?.map_center?.lng || state.center.lng,
-                            slide?.map_center?.lat || state.center.lat,
-                            this._zoomToHeight(slide?.map_zoom || state.zoom)
+                        // Same framing as the viewer: the centre is what the camera looks at
+                        target: [
+                            slide?.map_center?.lng ?? state.center.lng,
+                            slide?.map_center?.lat ?? state.center.lat,
                         ],
+                        range: this._zoomToHeight(slide?.map_zoom || state.zoom),
                         heading: slide?.map_bearing || 0,
-                        pitch: -(slide?.map_pitch || 45),
+                        tilt: slide?.map_pitch || 45,
                     },
                 });
                 this._editorCesiumActive = true;
@@ -706,10 +754,10 @@ const StoryEditor = {
             return `${chapterHeader}
                 <div class="editor-slide-thumb ${idx === this._currentSlideIdx ? 'active' : ''}"
                      data-slide-idx="${idx}" data-slide-id="${slide.id}"
-                     style="border-left:3px solid ${stripColor}">
+                     style="border-left:3px solid ${App.escHtml(stripColor)}">
                     <div class="slide-number">${idx + 1}</div>
                     <div class="slide-info">
-                        <h4>${slide.title || I18n.t('editor.untitled')}</h4>
+                        <h4>${App.escHtml(slide.title || I18n.t('editor.untitled'))}</h4>
                         <div class="slide-meta">
                             <small><i class="bi bi-${icon}"></i> ${I18n.t('layout.' + (slide.layout || 'side-left'))}</small>
                             ${markerCount ? `<small title="${markerCount} marker"><i class="bi bi-geo-alt"></i>${markerCount}</small>` : ''}
@@ -751,6 +799,8 @@ const StoryEditor = {
         if (this._currentSlideHasMap()) {
             if (slide.layout === 'image-map' && slide.map_config?.image_url) {
                 this._applyImageMap(slide.map_config.image_url);
+            } else if (slide.map_config?.no_basemap) {
+                TmMap.setBasemap(null, true);
             } else if (slide.basemap_id) {
                 const basemap = (this._data?.basemaps || []).find(b => b.id == slide.basemap_id);
                 if (basemap) TmMap.setBasemap(basemap);
@@ -782,6 +832,10 @@ const StoryEditor = {
     _renderProps(slide) {
         const body = document.getElementById('editor-props-body');
         if (!body) return;
+        // What the panel shows from here on. Saving reads the panel, so it has to
+        // write to this slide — not to whichever slide the current index happens
+        // to point at by the time the save runs.
+        this._propsSlideId = slide.id;
         const t = I18n.t.bind(I18n);
         const hasMap = this._mapLayouts.includes(slide.layout || 'side-left');
         const isSeparator = slide.layout === 'separator';
@@ -852,7 +906,7 @@ const StoryEditor = {
                             <div class="editor-map-tools-sep" style="display:inline-block;width:1px;height:16px;background:rgba(255,255,255,0.2);margin:0 4px;vertical-align:middle"></div>
                             <button class="btn" onclick="StoryEditor._aiAssist()" title="${t('editor.ai_assist')}"><i class="bi bi-robot"></i></button>
                         </div>
-                        <div class="narrative-editor" id="prop-narrative" contenteditable="true">${slide.narrative || ''}</div>
+                        <div class="narrative-editor" id="prop-narrative" contenteditable="true">${App.sanitize(slide.narrative || '')}</div>
                     </div>
                     ` : ''}
                 </div>
@@ -1000,7 +1054,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.audio_upload')}</label>
                         <div class="input-group">
-                            <input type="text" class="form-control" id="prop-audio-url" value="${slide.audio_url || ''}" placeholder="URL audio" readonly>
+                            <input type="text" class="form-control" id="prop-audio-url" value="${App.escHtml(slide.audio_url || '')}" placeholder="URL audio" readonly>
                             <button class="btn btn-outline-light" onclick="StoryEditor._uploadAudio()">
                                 <i class="bi bi-upload"></i>
                             </button>
@@ -1008,7 +1062,7 @@ const StoryEditor = {
                     </div>
                     ${slide.audio_url ? `
                     <div class="prop-row">
-                        <audio controls src="${slide.audio_url}" style="width:100%;height:32px;margin-top:4px"></audio>
+                        <audio controls src="${App.escHtml(slide.audio_url)}" style="width:100%;height:32px;margin-top:4px"></audio>
                     </div>
                     <div class="prop-row">
                         <div class="form-check form-switch">
@@ -1040,7 +1094,7 @@ const StoryEditor = {
                                 <input type="text" class="form-control form-control-sm gallery-caption-inline" data-gallery-index="${i}"
                                        value="${App.escHtml(img.caption || '')}" placeholder="${t('editor.gallery_caption')}"
                                        style="flex:1;font-size:12px">
-                                <button class="btn btn-sm btn-outline-danger" style="flex-shrink:0;padding:2px 6px" onclick="StoryEditor._removeGalleryImage(${i})" title="${t('delete')}">
+                                <button class="btn btn-sm btn-outline-danger" style="flex-shrink:0;padding:2px 6px" onclick="StoryEditor._removeGalleryImage(${i})" title="${t('action.delete')}">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </div>
@@ -1095,10 +1149,10 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.basemap')}</label>
                         <select class="form-select" id="prop-slide-basemap">
-                            <option value="" ${!slide.basemap_id ? 'selected' : ''}>${t('editor.basemap_default')}</option>
-                            <option value="none" ${slide.basemap_id === 'none' ? 'selected' : ''}>${t('editor.basemap_none')}</option>
+                            <option value="" ${!slide.basemap_id && !slide.map_config?.no_basemap ? 'selected' : ''}>${t('editor.basemap_default')}</option>
+                            <option value="none" ${slide.map_config?.no_basemap ? 'selected' : ''}>${t('editor.basemap_none')}</option>
                             ${(this._data?.basemaps || []).map(b => `
-                                <option value="${b.id}" ${slide.basemap_id == b.id ? 'selected' : ''}>${b.name}</option>
+                                <option value="${b.id}" ${slide.basemap_id == b.id ? 'selected' : ''}>${App.escHtml(b.name)}</option>
                             `).join('')}
                         </select>
                     </div>
@@ -1150,7 +1204,7 @@ const StoryEditor = {
                                     ${(l.layer_type === 'geojson' || l.layer_type === 'wfs') && l.source_config?.url ? `<button class="btn btn-sm" onclick="StoryEditor._configAutoRefresh(${l.layer_id})" title="${t('editor.auto_refresh')}">
                                         <i class="bi bi-arrow-repeat" style="font-size:12px"></i>
                                     </button>` : ''}
-                                    <small class="text-muted">${l.layer_type}</small>
+                                    <small class="text-muted">${App.escHtml(l.layer_type)}</small>
                                 </div>
                             `;
                         }).join('') || `<small class="text-muted">${t('editor.no_layers')}</small>`}
@@ -1189,7 +1243,7 @@ const StoryEditor = {
                         <label>${t('editor.compare_basemap')}</label>
                         <select class="form-select" id="prop-compare-basemap">
                             ${(this._data?.basemaps || []).map((b, i) => `
-                                <option value="${b.id}" ${(slide.style_overrides?.compare?.basemap_id == b.id) ? 'selected' : ''}>${b.name}</option>
+                                <option value="${b.id}" ${(slide.style_overrides?.compare?.basemap_id == b.id) ? 'selected' : ''}>${App.escHtml(b.name)}</option>
                             `).join('')}
                         </select>
                     </div>
@@ -1238,16 +1292,16 @@ const StoryEditor = {
                         </div>
                         <div class="prop-row">
                             <label>${t('editor.timeline_field')}</label>
-                            <input type="text" class="form-control" id="prop-timeline-field" value="${slide.map_config?.timeline?.date_field || ''}" placeholder="date, timestamp, year...">
+                            <input type="text" class="form-control" id="prop-timeline-field" value="${App.escHtml(slide.map_config?.timeline?.date_field || '')}" placeholder="date, timestamp, year...">
                         </div>
                         <div class="prop-row" style="display:flex;gap:8px">
                             <div style="flex:1">
                                 <label>${t('editor.timeline_start')}</label>
-                                <input type="text" class="form-control" id="prop-timeline-start" value="${slide.map_config?.timeline?.start || ''}" placeholder="2000">
+                                <input type="text" class="form-control" id="prop-timeline-start" value="${App.escHtml(slide.map_config?.timeline?.start || '')}" placeholder="2000">
                             </div>
                             <div style="flex:1">
                                 <label>${t('editor.timeline_end')}</label>
-                                <input type="text" class="form-control" id="prop-timeline-end" value="${slide.map_config?.timeline?.end || ''}" placeholder="2023">
+                                <input type="text" class="form-control" id="prop-timeline-end" value="${App.escHtml(slide.map_config?.timeline?.end || '')}" placeholder="2023">
                             </div>
                         </div>
                         <div class="prop-row">
@@ -1278,7 +1332,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.bg_media')}</label>
                         <div class="input-group">
-                            <input type="text" class="form-control" id="prop-bg-media" value="${slide.background_media || ''}" placeholder="URL media">
+                            <input type="text" class="form-control" id="prop-bg-media" value="${App.escHtml(slide.background_media || '')}" placeholder="URL media">
                             <button class="btn btn-outline-light" onclick="StoryEditor._pickMedia('prop-bg-media')">
                                 <i class="bi bi-folder2-open"></i>
                             </button>
@@ -1298,8 +1352,16 @@ const StoryEditor = {
                         <label class="form-label" style="font-size:12px">${t('editor.chart_config')}</label>
                         <textarea class="form-control" id="prop-chart-config" rows="4"
                             placeholder='{"type":"bar","labels":["A","B","C"],"data":[10,20,30]}'
-                            style="font-family:monospace;font-size:11px">${JSON.stringify(slide.style_overrides?.chart || '', null, 2) === '""' ? '' : JSON.stringify(slide.style_overrides?.chart || '', null, 2)}</textarea>
+                            style="font-family:monospace;font-size:11px">${App.escHtml(JSON.stringify(slide.style_overrides?.chart || '', null, 2) === '""' ? '' : JSON.stringify(slide.style_overrides?.chart || '', null, 2))}</textarea>
                         <small class="text-muted">${t('editor.chart_types')}</small>
+                        <div class="d-flex gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="prop-chart-wizard">
+                                <i class="bi bi-magic"></i> ${t('editor.chart_wizard_open')}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="prop-chart-remove" ${slide.style_overrides?.chart ? '' : 'disabled'}>
+                                <i class="bi bi-trash"></i> ${t('editor.chart_remove')}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1383,15 +1445,15 @@ const StoryEditor = {
                         ${(slide.style_overrides?.timelinejs?.events || []).map((evt, ei) => `
                             <div class="timelinejs-event-item" data-event-index="${ei}" style="border:1px solid var(--tm-border);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px">
                                 <div class="d-flex gap-2 mb-1">
-                                    <input type="date" class="form-control form-control-sm tljs-date" value="${evt.date || ''}" placeholder="${t('editor.timelinejs_date')}" style="font-size:11px">
+                                    <input type="date" class="form-control form-control-sm tljs-date" value="${App.escHtml(evt.date || '')}" placeholder="${t('editor.timelinejs_date')}" style="font-size:11px">
                                     <button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._removeTimelineJSEvent(${ei})" title="${t('editor.timelinejs_remove_event')}" style="padding:0 6px"><i class="bi bi-trash"></i></button>
                                 </div>
                                 <input type="text" class="form-control form-control-sm tljs-title mb-1" value="${App.escHtml(evt.title || '')}" placeholder="${t('editor.timelinejs_title')}" style="font-size:11px">
                                 <textarea class="form-control form-control-sm tljs-text mb-1" rows="2" placeholder="${t('editor.timelinejs_text')}" style="font-size:11px">${App.escHtml(evt.text || '')}</textarea>
                                 <input type="text" class="form-control form-control-sm tljs-media mb-1" value="${App.escHtml(evt.media_url || '')}" placeholder="${t('editor.timelinejs_media')}" style="font-size:11px">
                                 <div class="d-flex gap-2">
-                                    <input type="number" class="form-control form-control-sm tljs-lat" value="${evt.location?.lat || ''}" placeholder="${t('editor.timelinejs_lat')}" step="any" style="font-size:11px">
-                                    <input type="number" class="form-control form-control-sm tljs-lng" value="${evt.location?.lng || ''}" placeholder="${t('editor.timelinejs_lng')}" step="any" style="font-size:11px">
+                                    <input type="number" class="form-control form-control-sm tljs-lat" value="${App.escHtml(evt.location?.lat || '')}" placeholder="${t('editor.timelinejs_lat')}" step="any" style="font-size:11px">
+                                    <input type="number" class="form-control form-control-sm tljs-lng" value="${App.escHtml(evt.location?.lng || '')}" placeholder="${t('editor.timelinejs_lng')}" step="any" style="font-size:11px">
                                 </div>
                             </div>
                         `).join('')}
@@ -1408,7 +1470,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.potree_url')}</label>
                         <input type="text" class="form-control" id="prop-potree-url"
-                               value="${slide.style_overrides?.potree?.url || ''}"
+                               value="${App.escHtml(slide.style_overrides?.potree?.url || '')}"
                                placeholder="https://example.com/pointcloud/metadata.json">
                     </div>
                     ${slide.style_overrides?.potree?.url ? `
@@ -1421,14 +1483,14 @@ const StoryEditor = {
                         </select>
                     </div>
                     <div class="prop-row">
-                        <label>${t('editor.potree_point_size')} (${slide.style_overrides?.potree?.pointSize || 1})</label>
+                        <label>${t('editor.potree_point_size')} (${App.escHtml(slide.style_overrides?.potree?.pointSize || 1)})</label>
                         <input type="range" class="form-range" id="prop-potree-size" min="0.5" max="5" step="0.5"
-                               value="${slide.style_overrides?.potree?.pointSize || 1}">
+                               value="${App.escHtml(slide.style_overrides?.potree?.pointSize || 1)}">
                     </div>
                     <div class="prop-row">
                         <label>${t('editor.potree_height')}</label>
                         <input type="number" class="form-control" id="prop-potree-height" min="200" max="800" step="50"
-                               value="${slide.style_overrides?.potree?.height || 400}" style="width:100px">
+                               value="${App.escHtml(slide.style_overrides?.potree?.height || 400)}" style="width:100px">
                     </div>
                     ` : `
                     <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.potree_hint')}</small>
@@ -1442,13 +1504,13 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.tileset_url')}</label>
                         <input type="text" class="form-control" id="prop-tileset-url"
-                               value="${slide.style_overrides?.tileset3d?.url || ''}"
+                               value="${App.escHtml(slide.style_overrides?.tileset3d?.url || '')}"
                                placeholder="https://example.com/tileset.json">
                     </div>
                     <div class="prop-row">
                         <label>${t('editor.tileset_ion')}</label>
                         <input type="text" class="form-control" id="prop-tileset-ion"
-                               value="${slide.style_overrides?.tileset3d?.ionAssetId || ''}"
+                               value="${App.escHtml(slide.style_overrides?.tileset3d?.ionAssetId || '')}"
                                placeholder="Asset ID (es. 96188)">
                     </div>
                     <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.tileset_hint')}</small>
@@ -1579,6 +1641,18 @@ const StoryEditor = {
             } catch (err) { App.toast(err.message, 'danger'); }
         });
 
+        // Chart wizard: the guided way to build the chart JSON. The wizard has been
+        // in the code base all along with nothing that opened it.
+        document.getElementById('prop-chart-wizard')?.addEventListener('click', () => this._insertChart());
+        document.getElementById('prop-chart-remove')?.addEventListener('click', async () => {
+            const chartEl = document.getElementById('prop-chart-config');
+            if (chartEl) chartEl.value = '';
+            await this._saveCurrentSlideProps();
+            const removeBtn = document.getElementById('prop-chart-remove');
+            if (removeBtn) removeBtn.disabled = true;
+            App.toast(I18n.t('editor.chart_removed'), 'success');
+        });
+
         // Per-slide basemap selector
         const slideBasemapEl = document.getElementById('prop-slide-basemap');
         if (slideBasemapEl) {
@@ -1586,7 +1660,8 @@ const StoryEditor = {
                 const s = this._slides[this._currentSlideIdx];
                 if (!s) return;
                 const val = slideBasemapEl.value;
-                s.basemap_id = val === 'none' ? 'none' : (val ? parseInt(val) : null);
+                s.basemap_id = (val && val !== 'none') ? parseInt(val) : null;
+                s.map_config = { ...(s.map_config || {}), no_basemap: val === 'none' };
                 // Apply basemap change in editor preview
                 if (val === 'none') {
                     TmMap.setBasemap(null, true); // no background
@@ -1750,9 +1825,9 @@ const StoryEditor = {
                     const result = await Api.uploadMedia(file, this._storyId);
                     let html;
                     if (isImage) {
-                        html = `<img src="${result.url}" alt="${App.escHtml(file.name)}" style="max-width:100%;border-radius:8px;margin:12px 0">`;
+                        html = `<img src="${App.escHtml(result.url)}" alt="${App.escHtml(file.name)}" style="max-width:100%;border-radius:8px;margin:12px 0">`;
                     } else {
-                        html = `<video src="${result.url}" controls style="max-width:100%;border-radius:8px;margin:12px 0"></video>`;
+                        html = `<video src="${App.escHtml(result.url)}" controls style="max-width:100%;border-radius:8px;margin:12px 0"></video>`;
                     }
                     if (range) {
                         const sel = window.getSelection();
@@ -1893,8 +1968,8 @@ const StoryEditor = {
                             </div>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('cancel')}</button>
-                            <button type="button" class="btn btn-primary" id="gallery-save-btn">${t('save')}</button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('action.cancel')}</button>
+                            <button type="button" class="btn btn-primary" id="gallery-save-btn">${t('action.save')}</button>
                         </div>
                     </div>
                 </div>
@@ -1929,8 +2004,8 @@ const StoryEditor = {
         // Media library button
         document.getElementById('gallery-media-btn').addEventListener('click', async () => {
             try {
-                const media = await Api.getMedia(this._storyId);
-                const images = media.filter(m => m.content_type?.startsWith('image/'));
+                const media = (await Api.listMedia()).map(m => ({ ...m, url: m.url || m.file_path }));
+                const images = media.filter(m => (m.mime_type || m.content_type || '').startsWith('image/') && m.url);
                 if (images.length === 0) {
                     App.toast(t('editor.gallery_empty'), 'warning');
                     return;
@@ -1988,7 +2063,7 @@ const StoryEditor = {
             try {
                 await Api.updateSlide(slide.id, { style_overrides: slide.style_overrides });
                 this._renderProps(slide);
-                App.toast(I18n.t('saved'), 'success');
+                App.toast(I18n.t('editor.autosaved'), 'success');
             } catch (err) { App.toast(err.message, 'danger'); }
 
             modal.hide();
@@ -2063,19 +2138,27 @@ const StoryEditor = {
     },
 
     async _saveCurrentSlideProps() {
-        const slide = this._slides[this._currentSlideIdx];
+        // The slide the panel was rendered for, looked up by id. Deleting,
+        // reordering or duplicating a slide changes the list before the selection
+        // moves, and the old lookup by index then wrote this panel's title and
+        // text onto a neighbouring slide. A slide no longer in the list (it was
+        // just deleted) has nothing to save.
+        const slide = this._slides.find(s => s.id === this._propsSlideId);
         if (!slide) return;
         const titleEl = document.getElementById('prop-title');
         if (!titleEl) return;
 
+        // Each field is read only if the panel has it. Not every layout shows
+        // every field — a separator has no narrative, a text slide no animation —
+        // and a missing field used to be saved as "empty", wiping the value.
         const updates = {};
         if (titleEl.value !== slide.title) updates.title = titleEl.value;
         const narrativeEl = document.getElementById('prop-narrative');
-        if (narrativeEl?.innerHTML !== slide.narrative) updates.narrative = narrativeEl?.innerHTML;
+        if (narrativeEl && narrativeEl.innerHTML !== slide.narrative) updates.narrative = narrativeEl.innerHTML;
         const animEl = document.getElementById('prop-animation');
-        if (animEl?.value !== slide.map_animation) updates.map_animation = animEl?.value;
+        if (animEl && animEl.value !== slide.map_animation) updates.map_animation = animEl.value;
         const bgMediaEl = document.getElementById('prop-bg-media');
-        if (bgMediaEl?.value !== (slide.background_media || '')) updates.background_media = bgMediaEl?.value || null;
+        if (bgMediaEl && bgMediaEl.value !== (slide.background_media || '')) updates.background_media = bgMediaEl.value || null;
         const bgOpacityEl = document.getElementById('prop-bg-opacity');
         if (bgOpacityEl) updates.background_opacity = parseFloat(bgOpacityEl.value);
         const visibleEl = document.getElementById('prop-visible');
@@ -2089,12 +2172,19 @@ const StoryEditor = {
             updates.map_pitch = slide.map_pitch;
         }
         const chartEl = document.getElementById('prop-chart-config');
-        if (chartEl?.value) {
+        let chartRemoved = false;
+        if (chartEl?.value.trim()) {
             try {
                 const chart = JSON.parse(chartEl.value);
                 updates.style_overrides = { ...(slide.style_overrides || {}), chart };
             } catch { /* invalid json */ }
+        } else if (chartEl && slide.style_overrides?.chart) {
+            // Emptying the field is how a chart is removed
+            chartRemoved = true;
         }
+        // Per-slide layer visibility and opacity are changed in place by the eye
+        // icon and the slider; they were never part of what got saved.
+        if (slide.layer_visibility) updates.layer_visibility = slide.layer_visibility;
 
         // Card style + text alignment + drawn features
         const cardStyleEl = document.querySelector('.card-style-option.active');
@@ -2104,7 +2194,9 @@ const StoryEditor = {
         // Potree config
         const potreeUrlEl = document.getElementById('prop-potree-url');
         let potreeConfig = slide.style_overrides?.potree || null;
-        if (potreeUrlEl?.value) {
+        if (!potreeUrlEl) {
+            // the panel for this layout has no point-cloud fields: leave it alone
+        } else if (potreeUrlEl.value) {
             potreeConfig = {
                 url: potreeUrlEl.value,
                 colorMode: document.getElementById('prop-potree-color')?.value || 'rgb',
@@ -2119,7 +2211,9 @@ const StoryEditor = {
         const tilesetUrlEl = document.getElementById('prop-tileset-url');
         const tilesetIonEl = document.getElementById('prop-tileset-ion');
         let tilesetConfig = slide.style_overrides?.tileset3d || null;
-        if (tilesetUrlEl?.value || tilesetIonEl?.value) {
+        if (!tilesetUrlEl && !tilesetIonEl) {
+            // no 3D tileset fields in this panel: leave it alone
+        } else if (tilesetUrlEl?.value || tilesetIonEl?.value) {
             tilesetConfig = {
                 ...(tilesetUrlEl?.value ? { url: tilesetUrlEl.value } : {}),
                 ...(tilesetIonEl?.value ? { ionAssetId: parseInt(tilesetIonEl.value) } : {}),
@@ -2130,11 +2224,11 @@ const StoryEditor = {
 
         // Transition
         const transitionEl = document.getElementById('prop-transition');
-        const transitionVal = transitionEl?.value || 'fade';
+        const transitionVal = transitionEl ? (transitionEl.value || 'fade') : (slide.style_overrides?.transition || 'fade');
 
         // Chapter
         const chapterEl = document.getElementById('prop-chapter');
-        const chapterVal = chapterEl?.value?.trim() || null;
+        const chapterVal = chapterEl ? (chapterEl.value.trim() || null) : (slide.style_overrides?.chapter ?? null);
 
         // TimelineJS events collection
         const tljsItems = document.querySelectorAll('.timelinejs-event-item');
@@ -2218,6 +2312,7 @@ const StoryEditor = {
             stats: statsConfig,
             image_compare: imgCompareConfig,
         };
+        if (chartRemoved) delete updates.style_overrides.chart;
 
         // Timeline config
         const timelineEnabled = document.getElementById('prop-timeline-enabled');
@@ -2236,11 +2331,13 @@ const StoryEditor = {
         // Per-slide basemap
         const basemapEl = document.getElementById('prop-slide-basemap');
         if (basemapEl) {
-            const bmVal = basemapEl.value ? parseInt(basemapEl.value) : null;
-            if (bmVal !== slide.basemap_id) {
-                updates.basemap_id = bmVal;
-                slide.basemap_id = bmVal;
-            }
+            // "No basemap" is not a basemap id, and the column holds only ids: it
+            // is kept as a flag in map_config. It used to be parsed as a number,
+            // came out NaN, and was never stored.
+            const noBasemap = basemapEl.value === 'none';
+            const bmVal = (!noBasemap && basemapEl.value) ? parseInt(basemapEl.value) : null;
+            updates.basemap_id = Number.isFinite(bmVal) ? bmVal : null;
+            updates.map_config = { ...(updates.map_config || slide.map_config || {}), no_basemap: noBasemap };
         }
 
         // Audio config
@@ -2348,14 +2445,25 @@ const StoryEditor = {
         if (!source) return;
         this._undoPush();
         try {
+            // Read the source's own panel first if it is the one open
+            await this._saveCurrentSlideProps();
             const result = await Api.createSlide({
                 story_id: this._storyId,
                 title: (source.title || '') + ' (copia)',
                 layout: source.layout,
+                // Right after the source, which is where the list shows it. Without
+                // a position the server appended it, and it jumped on reload.
+                position: idx + 1,
             });
             const newSlide = await Api.getSlide(result.id);
             // Copy all properties from the source slide
             const copyFields = {
+                visible: source.visible !== false,
+                basemap_id: source.basemap_id || null,
+                map_config: source.map_config ? JSON.parse(JSON.stringify(source.map_config)) : {},
+                audio_url: source.audio_url || null,
+                audio_autoplay: !!source.audio_autoplay,
+                map_bounds: source.map_bounds || null,
                 narrative: source.narrative,
                 map_center: source.map_center,
                 map_zoom: source.map_zoom,
@@ -2369,6 +2477,15 @@ const StoryEditor = {
             };
             await Api.updateSlide(newSlide.id, copyFields);
             Object.assign(newSlide, copyFields);
+            // ...and its markers, which belong to the slide
+            const sourceFull = await Api.getSlide(source.id);
+            for (const m of (sourceFull.markers || [])) {
+                const [icon, size, shape] = String(m.icon || '').split('|');
+                await Api.addMarker(newSlide.id, {
+                    lng: m.lng, lat: m.lat, title: m.title, popup_content: m.popup_content,
+                    color: m.color, icon: icon || 'geo-alt-fill', size: size || 'medium', shape: shape || 'circle',
+                });
+            }
             this._slides.splice(idx + 1, 0, newSlide);
             this._renderSlidesList();
             this._selectSlide(idx + 1);
@@ -2409,8 +2526,9 @@ const StoryEditor = {
     },
 
     async _insertChart() {
-        const slide = this._slides[this._currentSlideIndex];
+        const slide = this._slides[this._currentSlideIdx];
         const existing = slide?.style_overrides?.chart || null;
+        if (!slide) return;
         const config = await ChartWizard.open(existing);
         if (!config) return;
 
@@ -2428,9 +2546,11 @@ const StoryEditor = {
         try {
             await Api.updateSlide(slide.id, updates);
             Object.assign(slide, updates);
-            App.toast(I18n.t('editor.chart_saved') || 'Chart saved', 'success');
+            const removeBtn = document.getElementById('prop-chart-remove');
+            if (removeBtn) removeBtn.disabled = false;
+            App.toast(I18n.t('editor.chart_saved'), 'success');
         } catch (err) {
-            console.error('Chart save failed:', err);
+            App.toast(err.message, 'danger');
         }
     },
 
@@ -2627,8 +2747,8 @@ const StoryEditor = {
         if (markers.length) {
             markers.forEach(m => {
                 const parsed = TmMap._parseIcon ? TmMap._parseIcon(m.icon) : { icon: 'geo-alt-fill' };
-                itemsHtml += `<div class="map-link-item" data-type="marker" data-id="${m.id}" data-lng="${m.lng}" data-lat="${m.lat}">
-                    <i class="bi bi-${parsed.icon}" style="color:${m.color || '#e74c3c'}"></i>
+                itemsHtml += `<div class="map-link-item" data-type="marker" data-id="${App.escHtml(m.id)}" data-lng="${App.escHtml(m.lng)}" data-lat="${App.escHtml(m.lat)}">
+                    <i class="bi bi-${String(parsed.icon || '').replace(/[^a-z0-9-]/gi, '')}" style="color:${App.escHtml(m.color || '#e74c3c')}"></i>
                     <span>${App.escHtml(m.title || 'Marker #' + m.id)}</span>
                 </div>`;
             });
@@ -2649,7 +2769,8 @@ const StoryEditor = {
         }
         itemsHtml += '</div>';
 
-        const result = await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: t('editor.link_to_map'),
             body: `
                 <p style="font-size:13px;color:var(--tm-text-muted)">${t('editor.link_to_map_hint')}</p>
@@ -2673,12 +2794,14 @@ const StoryEditor = {
             });
         }, 150);
 
+        const result = await modalDone;
+
         if (!result) return;
 
         // Insert the link at cursor in narrative editor
         const sel = window.getSelection();
         const selectedText = sel?.toString() || result.type + ':' + result.id;
-        const link = `<a href="#" class="tm-map-link" data-tm-link="${result.type}:${result.id}" data-lng="${result.lng || ''}" data-lat="${result.lat || ''}" style="color:#4f6df5;text-decoration:underline;cursor:pointer">${App.escHtml(selectedText)}</a>`;
+        const link = `<a href="#" class="tm-map-link" data-tm-link="${App.escHtml(result.type)}:${result.id}" data-lng="${App.escHtml(result.lng || '')}" data-lat="${App.escHtml(result.lat || '')}" style="color:#4f6df5;text-decoration:underline;cursor:pointer">${App.escHtml(selectedText)}</a>`;
 
         const editor = document.getElementById('prop-narrative');
         if (editor) {
@@ -2737,45 +2860,45 @@ const StoryEditor = {
                     <!-- Polygon -->
                     <div class="col-6" id="sym-fill-section">
                         <label class="form-label">${t('editor.sym_fill_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-fill-color" value="${fillColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-fill-color" value="${App.escHtml(fillColor)}">
                     </div>
                     <div class="col-6" id="sym-fill-opacity-section">
                         <label class="form-label">${t('editor.sym_fill_opacity')}</label>
-                        <input type="range" class="form-range" id="sym-fill-opacity" min="0" max="1" step="0.05" value="${fillOpacity}">
+                        <input type="range" class="form-range" id="sym-fill-opacity" min="0" max="1" step="0.05" value="${App.escHtml(fillOpacity)}">
                     </div>
 
                     <!-- Line -->
                     <div class="col-6">
                         <label class="form-label">${t('editor.sym_stroke_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-line-color" value="${lineColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-line-color" value="${App.escHtml(lineColor)}">
                     </div>
                     <div class="col-6">
                         <label class="form-label">${t('editor.sym_stroke_width')}</label>
-                        <input type="number" class="form-control" id="sym-line-width" min="0.5" max="20" step="0.5" value="${lineWidth}">
+                        <input type="number" class="form-control" id="sym-line-width" min="0.5" max="20" step="0.5" value="${App.escHtml(lineWidth)}">
                     </div>
 
                     <!-- Circle (points) -->
                     <div class="col-4" id="sym-circle-section">
                         <label class="form-label">${t('editor.sym_point_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-color" value="${circleColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-color" value="${App.escHtml(circleColor)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.sym_point_radius')}</label>
-                        <input type="number" class="form-control" id="sym-circle-radius" min="2" max="30" value="${circleRadius}">
+                        <input type="number" class="form-control" id="sym-circle-radius" min="2" max="30" value="${App.escHtml(circleRadius)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.sym_point_stroke')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-stroke" value="${circleStrokeColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-stroke" value="${App.escHtml(circleStrokeColor)}">
                     </div>
 
                     <!-- Heatmap -->
                     <div class="col-4" id="sym-heatmap-section">
                         <label class="form-label">${t('editor.heatmap_radius')}</label>
-                        <input type="number" class="form-control" id="sym-heatmap-radius" min="1" max="100" value="${paint['heatmap-radius'] || 20}">
+                        <input type="number" class="form-control" id="sym-heatmap-radius" min="1" max="100" value="${App.escHtml(paint['heatmap-radius'] || 20)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.heatmap_intensity')}</label>
-                        <input type="number" class="form-control" id="sym-heatmap-intensity" min="0.1" max="10" step="0.1" value="${paint['heatmap-intensity'] || 1}">
+                        <input type="number" class="form-control" id="sym-heatmap-intensity" min="0.1" max="10" step="0.1" value="${App.escHtml(paint['heatmap-intensity'] || 1)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.heatmap_weight')}</label>
@@ -2853,8 +2976,20 @@ const StoryEditor = {
 
             // Save to API
             await Api.updateLayer(layerId, { style_config: result });
-            layer.custom_style = result;
             layer.style_config = result;
+            // The story may carry its own version of this layer's style (that is
+            // where a filter lives). It has to follow the new style, or on reload
+            // the old one would win over what was just saved.
+            const storyFilter = layer.custom_style?.filter;
+            const storyStyle = storyFilter ? { ...result, filter: storyFilter } : {};
+            if (storyFilter || Object.keys(layer.custom_style || {}).length) {
+                await Api.updateStoryLayer(this._storyId, layerId, { custom_style: storyStyle });
+            }
+            layer.custom_style = storyStyle;
+            if (storyFilter && map?.getLayer(mlLayerId)) {
+                map.setFilter(mlLayerId, storyFilter);
+                if (map.getLayer(`${mlLayerId}-outline`)) map.setFilter(`${mlLayerId}-outline`, storyFilter);
+            }
             App.toast(t('editor.style_saved'), 'success');
         } catch (err) {
             App.toast(err.message, 'danger');
@@ -2892,7 +3027,8 @@ const StoryEditor = {
 
         if (this._addMarkerMode) {
             this._map.getCanvas().style.cursor = 'crosshair';
-            this._map.once('click', async (e) => {
+            this._addMarkerClick = async (e) => {
+                this._addMarkerClick = null;
                 this._addMarkerMode = false;
                 if (btn) btn.classList.remove('active');
                 this._map.getCanvas().style.cursor = '';
@@ -2916,16 +3052,20 @@ const StoryEditor = {
                     App.toast(I18n.t('editor.marker_added'), 'success');
                     await this._refreshMarkers();
                 } catch (err) { App.toast(err.message, 'danger'); }
-            });
+            };
+            this._map.once('click', this._addMarkerClick);
         } else {
             this._map.getCanvas().style.cursor = '';
+            if (this._addMarkerClick) this._map.off('click', this._addMarkerClick);
+            this._addMarkerClick = null;
         }
     },
 
     async _showMarkerModal(marker) {
         const t = I18n.t.bind(I18n);
         const isEdit = !!marker.id;
-        const result = await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: isEdit ? t('editor.edit_marker') : t('editor.add_marker'),
             size: 'lg',
             body: `
@@ -2938,7 +3078,7 @@ const StoryEditor = {
                     <div class="col-4">
                         <label class="form-label">${t('editor.marker_color')}</label>
                         <input type="color" class="form-control form-control-color w-100" id="modal-marker-color"
-                               value="${marker.color || '#e74c3c'}">
+                               value="${App.escHtml(marker.color || '#e74c3c')}">
                     </div>
                 </div>
                 <div class="mb-3 mt-3">
@@ -2950,7 +3090,7 @@ const StoryEditor = {
                         <button class="btn" onclick="document.execCommand('insertImage', false, prompt('Image URL:'))" title="Image"><i class="bi bi-image"></i></button>
                     </div>
                     <div class="narrative-editor" id="modal-marker-content" contenteditable="true"
-                         style="min-height:100px">${marker.popup_content || ''}</div>
+                         style="min-height:100px">${App.sanitize(marker.popup_content || '')}</div>
                 </div>
                 <div class="row g-3">
                     <div class="col-4">
@@ -2980,7 +3120,7 @@ const StoryEditor = {
                                 </div>
                             `).join('')}
                         </div>
-                        <input type="hidden" id="modal-marker-icon" value="${marker.icon || 'geo-alt-fill'}">
+                        <input type="hidden" id="modal-marker-icon" value="${App.escHtml(marker.icon || 'geo-alt-fill')}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.marker_size')}</label>
@@ -3031,6 +3171,8 @@ const StoryEditor = {
             });
         }, 200);
 
+        const result = await modalDone;
+
         return result;
     },
 
@@ -3062,7 +3204,13 @@ const StoryEditor = {
         const slide = this._slides[this._currentSlideIdx];
         if (!slide) return;
         const fullSlide = await Api.getSlide(slide.id);
-        const markers = fullSlide.markers || [];
+        const markers = (fullSlide.markers || []).map(m => ({ ...m, slide_id: slide.id }));
+        // Selecting a slide draws its markers from this list, which was filled
+        // once when the story opened: a marker added or edited since then
+        // vanished, or went back to its old look, on returning to the slide.
+        if (this._data) {
+            this._data.markers = (this._data.markers || []).filter(m => m.slide_id !== slide.id).concat(markers);
+        }
         TmMap.addMarkers(markers, (m) => this._editMarker(m.id));
     },
 
@@ -3096,14 +3244,93 @@ const StoryEditor = {
         this._updateUndoRedoButtons();
     },
 
-    _performUndo() {
-        const state = UndoManager.undo();
+    async _performUndo() {
+        const before = this._slides;
+        const state = UndoManager.undo(this._slides);
+        if (!state) return;
         this._applyUndoRedo(state);
+        await this._syncSlidesWithServer(before, this._slides);
     },
 
-    _performRedo() {
+    async _performRedo() {
+        const before = this._slides;
         const state = UndoManager.redo();
+        if (!state) return;
         this._applyUndoRedo(state);
+        await this._syncSlidesWithServer(before, this._slides);
+    },
+
+    // What a slide is, as far as saving it goes
+    _slideFields: ['title', 'narrative', 'layout', 'visible', 'map_center', 'map_zoom', 'map_bearing', 'map_pitch',
+        'map_bounds', 'map_animation', 'layer_visibility', 'background_media', 'background_opacity', 'basemap_id',
+        'map_config', 'audio_url', 'audio_autoplay', 'style_overrides'],
+
+    /**
+     * Make the server match the slides undo or redo has just put on screen.
+     *
+     * Undo used to change the editor's own copy and nothing else. A slide brought
+     * back after a delete therefore existed only in the browser: every later save
+     * of it failed quietly, and it was gone on reload. Edits undone on screen were
+     * still the saved ones.
+     *
+     * A slide that comes back is created again, so it has a new id; its markers
+     * went with the delete and cannot be recovered, which the editor says.
+     */
+    async _syncSlidesWithServer(before, after) {
+        if (this._undoSyncing) return;
+        this._undoSyncing = true;
+        const pick = s => Object.fromEntries(this._slideFields.map(f => [f, s[f] ?? null]));
+        const beforeById = new Map(before.map(s => [s.id, s]));
+        const afterIds = new Set(after.map(s => s.id));
+        let structureChanged = false;
+        let recreated = 0;
+        try {
+            for (const s of before) {
+                if (afterIds.has(s.id)) continue;
+                await Api.deleteSlide(s.id);
+                if (this._data) this._data.markers = (this._data.markers || []).filter(m => m.slide_id !== s.id);
+                structureChanged = true;
+            }
+            for (let i = 0; i < after.length; i++) {
+                const s = after[i];
+                const prev = beforeById.get(s.id);
+                if (!prev) {
+                    const created = await Api.createSlide({
+                        story_id: this._storyId, title: s.title, narrative: s.narrative || '',
+                        layout: s.layout || 'side-left', position: i,
+                    });
+                    UndoManager.remapId(s.id, created.id);
+                    s.id = created.id;
+                    await Api.updateSlide(s.id, pick(s));
+                    structureChanged = true;
+                    recreated++;
+                } else if (JSON.stringify(pick(prev)) !== JSON.stringify(pick(s))) {
+                    await Api.updateSlide(s.id, pick(s));
+                }
+            }
+            const kept = before.filter(s => afterIds.has(s.id)).map(s => s.id).join();
+            const now = after.filter(s => beforeById.has(s.id)).map(s => s.id).join();
+            if ((structureChanged || kept !== now) && after.length) {
+                await Api.reorderSlides(after.map(s => s.id));
+            }
+            if (structureChanged) {
+                this._renderSlidesList();
+                const current = this._slides[this._currentSlideIdx];
+                if (current) this._selectSlideWithoutSaving(this._currentSlideIdx);
+            }
+            if (recreated) App.toast(I18n.t('editor.undo_slide_restored'), 'info');
+        } catch (err) {
+            console.error('Undo sync failed:', err);
+            App.toast(I18n.t('editor.undo_sync_failed') + ': ' + err.message, 'danger');
+        } finally {
+            this._undoSyncing = false;
+        }
+    },
+
+    /** Show a slide without first saving the panel — the panel is what is stale here. */
+    _selectSlideWithoutSaving(idx) {
+        this._propsSlideId = null;
+        this._selectSlide(idx);
     },
 
     // ── Events ───────────────────────────
@@ -3122,6 +3349,8 @@ const StoryEditor = {
         document.getElementById('editor-wiki-osm-btn')?.addEventListener('click', () => this._showWikiOsmModal());
         document.getElementById('editor-share')?.addEventListener('click', () => this._showShareModal());
         document.getElementById('editor-embed-config')?.addEventListener('click', () => this._openEmbedConfigurator());
+        document.getElementById('editor-publishing')?.addEventListener('click', () => StoryExtras.openPublishing(this._story));
+        document.getElementById('editor-translations')?.addEventListener('click', () => StoryExtras.openTranslations(this._story, this._slides));
         document.getElementById('editor-versions')?.addEventListener('click', () => this._showVersionsModal());
 
         // Undo / Redo buttons
@@ -3245,7 +3474,7 @@ const StoryEditor = {
             resultsEl.innerHTML = data.map(item => {
                 const name = item.display_name.split(',')[0];
                 const detail = item.display_name.split(',').slice(1, 3).join(',');
-                return `<div class="editor-geocode-result" data-lat="${item.lat}" data-lon="${item.lon}" data-bbox="${item.boundingbox?.join(',')}">
+                return `<div class="editor-geocode-result" data-lat="${App.escHtml(item.lat)}" data-lon="${App.escHtml(item.lon)}" data-bbox="${App.escHtml(item.boundingbox?.join(','))}">
                     <span>${App.escHtml(name)}</span>
                     <small>${App.escHtml(detail)}</small>
                 </div>`;
@@ -3262,7 +3491,7 @@ const StoryEditor = {
                 });
             });
         } catch (err) {
-            resultsEl.innerHTML = `<div class="editor-geocode-result"><small>Error: ${err.message}</small></div>`;
+            resultsEl.innerHTML = `<div class="editor-geocode-result"><small>Error: ${App.escHtml(err.message)}</small></div>`;
         }
     },
 
@@ -3310,7 +3539,7 @@ const StoryEditor = {
                                 ${allLayers.map(l => `
                                     <div class="layer-card">
                                         <div class="d-flex justify-content-between align-items-start">
-                                            <div><h4>${App.escHtml(l.name)}</h4><span class="layer-type-badge">${l.layer_type}</span></div>
+                                            <div><h4>${App.escHtml(l.name)}</h4><span class="layer-type-badge">${App.escHtml(l.layer_type)}</span></div>
                                             <div>
                                                 ${storyLayerIds.includes(l.id)
                                                     ? `<button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._removeLayer(${l.id})"><i class="bi bi-dash"></i></button>`
@@ -3650,7 +3879,7 @@ const StoryEditor = {
                                 resultsDiv.style.display = 'none';
                             });
                         });
-                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`; }
+                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`; }
                 });
             },
         });
@@ -3758,7 +3987,7 @@ const StoryEditor = {
                 <div class="mb-3"><label class="form-label">${t('editor.filter_field')}</label>
                     <select class="form-select" id="modal-filter-field">
                         <option value="">${t('editor.filter_none')}</option>
-                        ${fields.map(f => `<option value="${f}" ${f === currentField ? 'selected' : ''}>${f}</option>`).join('')}
+                        ${[...new Set([...fields, ...(currentField ? [currentField] : [])])].map(f => `<option value="${App.escHtml(f)}" ${f === currentField ? 'selected' : ''}>${App.escHtml(f)}</option>`).join('')}
                     </select>
                 </div>
                 <div class="mb-3"><label class="form-label">${t('editor.filter_operator')}</label>
@@ -3773,23 +4002,40 @@ const StoryEditor = {
                     </select>
                 </div>
                 <div class="mb-3"><label class="form-label">${t('editor.filter_value')}</label>
-                    <input type="text" class="form-control" id="modal-filter-value" value="${currentVal}" placeholder="${t('editor.filter_value_hint')}"></div>
+                    <input type="text" class="form-control" id="modal-filter-value" value="${App.escHtml(String(currentVal))}" placeholder="${t('editor.filter_value_hint')}"></div>
                 <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.filter_hint')}</small>
             `,
             confirmText: t('action.apply'),
+            // Read while the dialog is still there: once it closes its fields are
+            // gone, and the choice with them
+            onConfirm: () => ({
+                field: document.getElementById('modal-filter-field')?.value || '',
+                op: document.getElementById('modal-filter-op')?.value || '==',
+                val: document.getElementById('modal-filter-value')?.value ?? '',
+            }),
         });
-        if (result === undefined) return; // cancelled
+        // Cancel returns null. It used to be compared with undefined, so Cancel
+        // went on, found no field and removed the filter that was there.
+        if (!result) return;
 
-        const field = document.getElementById('modal-filter-field')?.value;
-        const op = document.getElementById('modal-filter-op')?.value;
-        let val = document.getElementById('modal-filter-value')?.value;
+        const { field, op } = result;
+        let val = result.val;
+        // The style this story uses for the layer, which the filter becomes part of
+        const baseStyle = { ...(layer.custom_style && Object.keys(layer.custom_style).length ? layer.custom_style : (layer.style_config || {})) };
+        delete baseStyle.filter;
 
         try {
             if (!field) {
                 // Remove filter
                 map.setFilter(mlLayerId, null);
                 if (map.getLayer(`${mlLayerId}-outline`)) map.setFilter(`${mlLayerId}-outline`, null);
-                delete layer.custom_style?.filter;
+                // Nothing else was overridden for this story: back to the layer's own style
+                const hadOwnStyle = JSON.stringify(baseStyle) !== JSON.stringify(layer.style_config || {});
+                const cleared = hadOwnStyle ? baseStyle : {};
+                await Api.updateStoryLayer(this._storyId, layerId, { custom_style: cleared });
+                layer.custom_style = cleared;
+                App.toast(t('editor.filter_removed'), 'success');
+                return;
             } else {
                 // Try numeric conversion
                 const numVal = parseFloat(val);
@@ -3803,8 +4049,11 @@ const StoryEditor = {
                 }
                 map.setFilter(mlLayerId, filter);
                 if (map.getLayer(`${mlLayerId}-outline`)) map.setFilter(`${mlLayerId}-outline`, filter);
-                if (!layer.custom_style) layer.custom_style = {};
-                layer.custom_style.filter = filter;
+                // Saved with the story, so it is still there after a reload and
+                // the reader sees the same features the author does
+                const custom = { ...baseStyle, filter };
+                await Api.updateStoryLayer(this._storyId, layerId, { custom_style: custom });
+                layer.custom_style = custom;
             }
             App.toast(t('editor.filter_applied'), 'success');
         } catch (err) {
@@ -3914,7 +4163,7 @@ const StoryEditor = {
                                 resultsDiv.style.display = 'none';
                             });
                         });
-                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`; }
+                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`; }
                 });
             },
         });
@@ -3996,7 +4245,7 @@ const StoryEditor = {
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div>
                                                 <h4>${App.escHtml(s.name)}</h4>
-                                                <span class="layer-type-badge">${s.service_type}</span>
+                                                <span class="layer-type-badge">${App.escHtml(s.service_type)}</span>
                                                 <small class="text-muted d-block mt-1" style="word-break:break-all">${App.escHtml(s.url)}</small>
                                                 ${s.description ? `<small class="text-muted">${App.escHtml(s.description)}</small>` : ''}
                                             </div>
@@ -4102,7 +4351,7 @@ const StoryEditor = {
                     serviceType, url, btn.dataset.layerName, btn.dataset.layerTitle));
             });
         } catch (err) {
-            resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`;
+            resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`;
         }
     },
 
@@ -4276,7 +4525,8 @@ const StoryEditor = {
         const slide = this._slides[this._currentSlideIdx];
         if (!slide) return;
 
-        const result = await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: t('editor.ai_title'),
             size: 'lg',
             body: `
@@ -4365,18 +4615,21 @@ const StoryEditor = {
             }
         }, 200);
 
+        const result = await modalDone;
+
         if (result) {
             // Insert generated text into the narrative
             const narrativeEl = document.getElementById('prop-narrative');
             if (narrativeEl) {
-                narrativeEl.innerHTML += (narrativeEl.innerHTML ? '<br>' : '') + result;
+                narrativeEl.innerHTML += (narrativeEl.innerHTML ? '<br>' : '') + App.sanitize(result);
             }
         }
     },
 
     async _aiGenerateImage() {
         const t = I18n.t.bind(I18n);
-        const result = await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: t('editor.ai_image_title'),
             body: `
                 <div class="mb-3">
@@ -4439,6 +4692,8 @@ const StoryEditor = {
             }
         }, 200);
 
+        const result = await modalDone;
+
         if (result) {
             // Use generated image as background
             const bgInput = document.getElementById('prop-bg-media');
@@ -4448,7 +4703,7 @@ const StoryEditor = {
 
     async _showWikiOsmModal() {
         const t = I18n.t.bind(I18n);
-        const center = TMap.getCenter();
+        const center = TmMap.getState().center || { lng: 12.49, lat: 41.89 };
         const categories = [
             { value: 'all', label: t('editor.osm_cat_all') },
             { value: 'tourism', label: t('editor.osm_cat_tourism') },
@@ -4462,7 +4717,8 @@ const StoryEditor = {
         ];
         const catOpts = categories.map(c => `<option value="${c.value}">${c.label}</option>`).join('');
 
-        await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: t('editor.wiki_osm'),
             size: 'lg',
             body: `
@@ -4513,7 +4769,7 @@ const StoryEditor = {
                 try {
                     const data = await Api.wikiSearch(q);
                     this._renderWikiResults(container, data.articles);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
 
             document.getElementById('wiki-search-input')?.addEventListener('keydown', (e) => {
@@ -4524,24 +4780,26 @@ const StoryEditor = {
                 const container = document.getElementById('wiki-results');
                 container.innerHTML = '<div class="text-center p-3"><div class="spinner-border spinner-border-sm"></div></div>';
                 try {
-                    const c = TMap.getCenter();
+                    const c = TmMap.getState().center;
                     const data = await Api.wikiNearby(c.lat, c.lng);
                     this._renderWikiResults(container, data.articles);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
 
             document.getElementById('osm-search-btn')?.addEventListener('click', async () => {
                 const container = document.getElementById('osm-results');
                 container.innerHTML = '<div class="text-center p-3"><div class="spinner-border spinner-border-sm"></div></div>';
                 try {
-                    const c = TMap.getCenter();
+                    const c = TmMap.getState().center;
                     const cat = document.getElementById('osm-category')?.value || 'all';
                     const rad = document.getElementById('osm-radius')?.value || '1000';
                     const data = await Api.osmNearby(c.lat, c.lng, parseInt(rad), cat);
                     this._renderOsmResults(container, data.features);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
         }, 300);
+
+        await modalDone;
     },
 
     _renderWikiResults(container, articles) {
@@ -4551,17 +4809,17 @@ const StoryEditor = {
         }
         container.innerHTML = articles.map(a => `
             <div class="wiki-result-item d-flex gap-3 p-2 border-bottom" style="cursor:pointer">
-                ${a.thumbnail ? `<img src="${a.thumbnail}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;flex-shrink:0">` : '<div style="width:60px;height:60px;background:var(--tm-surface);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-wikipedia" style="font-size:20px;opacity:.4"></i></div>'}
+                ${a.thumbnail ? `<img src="${App.escHtml(a.thumbnail)}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;flex-shrink:0">` : '<div style="width:60px;height:60px;background:var(--tm-surface);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-wikipedia" style="font-size:20px;opacity:.4"></i></div>'}
                 <div class="flex-grow-1">
                     <div class="d-flex justify-content-between align-items-start">
-                        <strong style="font-size:14px">${a.title}</strong>
+                        <strong style="font-size:14px">${App.escHtml(a.title)}</strong>
                         <div class="btn-group btn-group-sm">
-                            ${a.lat ? `<button class="btn btn-outline-primary btn-sm wiki-add-marker" data-lat="${a.lat}" data-lng="${a.lng}" data-title="${a.title.replace(/"/g, '&quot;')}" data-extract="${(a.extract || '').substring(0, 200).replace(/"/g, '&quot;')}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>` : ''}
-                            <button class="btn btn-outline-secondary btn-sm wiki-insert-text" data-title="${a.title.replace(/"/g, '&quot;')}" data-extract="${(a.extract || '').replace(/"/g, '&quot;')}" data-url="${a.url}" title="Inserisci nella narrativa"><i class="bi bi-file-text"></i></button>
-                            <a href="${a.url}" target="_blank" class="btn btn-outline-info btn-sm" title="Apri su Wikipedia"><i class="bi bi-box-arrow-up-right"></i></a>
+                            ${a.lat ? `<button class="btn btn-outline-primary btn-sm wiki-add-marker" data-lat="${App.escHtml(a.lat)}" data-lng="${App.escHtml(a.lng)}" data-title="${App.escHtml(a.title)}" data-extract="${App.escHtml((a.extract || '').substring(0, 200))}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>` : ''}
+                            <button class="btn btn-outline-secondary btn-sm wiki-insert-text" data-title="${App.escHtml(a.title)}" data-extract="${App.escHtml(a.extract || '')}" data-url="${App.escHtml(/^https?:\/\//i.test(a.url || '') ? a.url : '#')}" title="Inserisci nella narrativa"><i class="bi bi-file-text"></i></button>
+                            <a href="${App.escHtml(/^https?:\/\//i.test(a.url || '') ? a.url : '#')}" target="_blank" class="btn btn-outline-info btn-sm" title="Apri su Wikipedia"><i class="bi bi-box-arrow-up-right"></i></a>
                         </div>
                     </div>
-                    <small class="text-muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${a.extract || ''}</small>
+                    <small class="text-muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${App.escHtml(a.extract || '')}</small>
                     ${a.dist ? `<small class="text-info">${Math.round(a.dist)}m</small>` : ''}
                 </div>
             </div>
@@ -4594,14 +4852,14 @@ const StoryEditor = {
             return `
                 <div class="osm-result-item d-flex gap-3 p-2 border-bottom align-items-center">
                     <div class="flex-grow-1">
-                        <strong style="font-size:14px">${p.name}</strong>
-                        <small class="text-muted ms-2">${p.category}</small>
-                        ${p.address ? `<br><small class="text-muted">${p.address} ${p.housenumber}</small>` : ''}
+                        <strong style="font-size:14px">${App.escHtml(p.name || '')}</strong>
+                        <small class="text-muted ms-2">${App.escHtml(p.category || '')}</small>
+                        ${p.address ? `<br><small class="text-muted">${App.escHtml(p.address || '')} ${App.escHtml(p.housenumber || '')}</small>` : ''}
                     </div>
                     <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-primary btn-sm osm-add-marker" data-lat="${f.geometry.coordinates[1]}" data-lng="${f.geometry.coordinates[0]}" data-title="${p.name.replace(/"/g, '&quot;')}" data-category="${p.category}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>
-                        ${p.wikipedia ? `<a href="https://wikipedia.org/wiki/${p.wikipedia}" target="_blank" class="btn btn-outline-info btn-sm"><i class="bi bi-wikipedia"></i></a>` : ''}
-                        ${p.website ? `<a href="${p.website}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-globe2"></i></a>` : ''}
+                        <button class="btn btn-outline-primary btn-sm osm-add-marker" data-lat="${Number(f.geometry.coordinates[1])}" data-lng="${Number(f.geometry.coordinates[0])}" data-title="${App.escHtml(p.name || '')}" data-category="${App.escHtml(p.category || '')}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>
+                        ${p.wikipedia ? `<a href="https://wikipedia.org/wiki/${encodeURIComponent(p.wikipedia)}" target="_blank" class="btn btn-outline-info btn-sm"><i class="bi bi-wikipedia"></i></a>` : ''}
+                        ${p.website ? `<a href="${App.escHtml(/^https?:\/\//i.test(p.website || '') ? p.website : '#')}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-globe2"></i></a>` : ''}
                     </div>
                 </div>
             `;
@@ -4616,26 +4874,27 @@ const StoryEditor = {
         });
     },
 
-    _addMarkerFromExternal(lat, lng, title, description) {
-        if (!this.story || !this.currentSlide) return;
-        const slide = this.story.slides.find(s => s.id === this.currentSlide);
-        if (!slide) return;
-        if (!slide.markers) slide.markers = [];
-        slide.markers.push({
-            id: Date.now(),
-            lat, lng,
-            title: title,
-            popup_content: description || '',
-            color: '#e74c3c',
-        });
-        this._saveSlide(slide);
-        this._renderMarkers(slide);
-        TMap.flyTo(lng, lat, 14);
-        App.toast(`Marker "${title}" aggiunto`, 'success');
+    async _addMarkerFromExternal(lat, lng, title, description) {
+        const slide = this._slides[this._currentSlideIdx];
+        if (!slide || !isFinite(lat) || !isFinite(lng)) return;
+        if (!this._currentSlideHasMap()) {
+            App.toast(I18n.t('editor.no_map_hint'), 'warning');
+            return;
+        }
+        try {
+            await Api.addMarker(slide.id, {
+                lng, lat, title: title || '', popup_content: description ? App.escHtml(description) : '',
+                color: '#e74c3c', icon: 'geo-alt-fill', size: 'medium', shape: 'circle',
+            });
+            await this._refreshMarkers();
+            TmMap.flyTo({ center: [lng, lat], zoom: 14, duration: 1200 });
+            App.toast(I18n.t('editor.marker_added'), 'success');
+        } catch (err) { App.toast(err.message, 'danger'); }
     },
 
     _insertWikiTextInNarrative(title, extract, url) {
-        const html = `<h3>${title}</h3><p>${extract}</p><p><a href="${url}" target="_blank">Leggi su Wikipedia</a></p>`;
+        const safeUrl = /^https?:\/\//i.test(url || '') ? url : '#';
+        const html = `<h3>${App.escHtml(title)}</h3><p>${App.escHtml(extract)}</p><p><a href="${App.escHtml(safeUrl)}" target="_blank" rel="noopener">Leggi su Wikipedia</a></p>`;
         const editor = document.getElementById('prop-narrative');
         if (editor) {
             editor.innerHTML += html;
@@ -4667,11 +4926,11 @@ const StoryEditor = {
             const color = f.properties?.color || '#4f6df5';
             return `
                 <div class="drawn-feature-item" style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--tm-border);font-size:12px;cursor:pointer"
-                     onclick="StoryEditor._editDrawnFeature('${f.id}')">
-                    <i class="bi bi-${icon}" style="color:${color};font-size:16px;flex-shrink:0"></i>
+                     onclick="StoryEditor._editDrawnFeature('${String(f.id).replace(/[^A-Za-z0-9_-]/g, '')}')">
+                    <i class="bi bi-${icon}" style="color:${App.escHtml(color)};font-size:16px;flex-shrink:0"></i>
                     <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${App.escHtml(name)}</span>
                     <span style="color:var(--tm-text-muted);font-size:11px">${label}</span>
-                    <button class="btn btn-sm p-0" onclick="event.stopPropagation();StoryEditor._deleteDrawnFeature('${f.id}')" title="${t('action.delete')}" style="color:var(--tm-text-muted)">
+                    <button class="btn btn-sm p-0" onclick="event.stopPropagation();StoryEditor._deleteDrawnFeature('${String(f.id).replace(/[^A-Za-z0-9_-]/g, '')}')" title="${t('action.delete')}" style="color:var(--tm-text-muted)">
                         <i class="bi bi-trash" style="font-size:12px"></i>
                     </button>
                 </div>
@@ -4697,7 +4956,8 @@ const StoryEditor = {
         const isPolygon = geomType === 'Polygon';
         const props = feat.properties || {};
 
-        const result = await App.modal({
+        // Not awaited yet: the dialog has to be wired while it is open
+        const modalDone = App.modal({
             title: t('editor.edit_drawn_feature'),
             size: 'lg',
             body: `
@@ -4710,7 +4970,7 @@ const StoryEditor = {
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_color')}</label>
                         <input type="color" class="form-control form-control-color w-100" id="modal-drawn-color"
-                               value="${props.color || '#4f6df5'}">
+                               value="${App.escHtml(props.color || '#4f6df5')}">
                     </div>
                 </div>
                 <div class="mb-3 mt-3">
@@ -4722,20 +4982,20 @@ const StoryEditor = {
                         <button class="btn" onclick="document.execCommand('insertImage', false, prompt('Image URL:'))" title="Image"><i class="bi bi-image"></i></button>
                     </div>
                     <div class="narrative-editor" id="modal-drawn-content" contenteditable="true"
-                         style="min-height:80px">${props.popup_content || ''}</div>
+                         style="min-height:80px">${App.sanitize(props.popup_content || '')}</div>
                 </div>
                 <div class="row g-3">
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_stroke_width')}</label>
                         <input type="range" class="form-range" id="modal-drawn-stroke" min="1" max="10" step="1"
-                               value="${props.stroke_width || 3}">
-                        <small class="text-muted" id="modal-drawn-stroke-val">${props.stroke_width || 3}px</small>
+                               value="${App.escHtml(props.stroke_width || 3)}">
+                        <small class="text-muted" id="modal-drawn-stroke-val">${App.escHtml(props.stroke_width || 3)}px</small>
                     </div>
                     ${isPolygon ? `
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_fill_opacity')}</label>
                         <input type="range" class="form-range" id="modal-drawn-fill-opacity" min="0" max="1" step="0.05"
-                               value="${props.fill_opacity ?? 0.2}">
+                               value="${App.escHtml(props.fill_opacity ?? 0.2)}">
                         <small class="text-muted" id="modal-drawn-fill-val">${((props.fill_opacity ?? 0.2) * 100).toFixed(0)}%</small>
                     </div>
                     ` : '<div class="col-4"></div>'}
@@ -4768,6 +5028,8 @@ const StoryEditor = {
                 fillInput.addEventListener('input', () => { fillVal.textContent = (fillInput.value * 100).toFixed(0) + '%'; });
             }
         }, 100);
+
+        const result = await modalDone;
 
         if (!result) return;
 
@@ -4851,8 +5113,8 @@ const StoryEditor = {
             setTimeout(() => { if (progress) progress.style.display = 'none'; }, 2000);
         } catch (err) {
             if (bar) { bar.style.width = '100%'; bar.classList.add('bg-danger'); }
-            if (status) status.textContent = `${t('editor.upload3d_error')}: ${err.message}`;
-            App.toast(`${t('editor.upload3d_error')}: ${err.message}`, 'danger');
+            if (status) status.textContent = `${t('editor.upload3d_error')}: ${App.escHtml(err.message)}`;
+            App.toast(`${t('editor.upload3d_error')}: ${App.escHtml(err.message)}`, 'danger');
             setTimeout(() => {
                 if (progress) progress.style.display = 'none';
                 if (bar) bar.classList.remove('bg-danger');
@@ -4890,12 +5152,12 @@ const StoryEditor = {
                     <div class="asset3d-item" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--tm-border);font-size:12px">
                         <i class="bi bi-${categoryIcons[a.category] || 'file-earmark'}" style="font-size:18px;color:var(--tm-primary);flex-shrink:0"></i>
                         <div style="flex:1;min-width:0">
-                            <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${a.original_filename || a.name}">${a.name}</div>
-                            <div style="color:var(--tm-text-muted);font-size:11px">${a.category} · ${a.format} · ${a.file_size ? (a.file_size / 1024 / 1024).toFixed(1) + ' MB' : '—'}</div>
+                            <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${App.escHtml(a.original_filename || a.name)}">${App.escHtml(a.name)}</div>
+                            <div style="color:var(--tm-text-muted);font-size:11px">${App.escHtml(a.category)} · ${App.escHtml(a.format)} · ${a.file_size ? (a.file_size / 1024 / 1024).toFixed(1) + ' MB' : '—'}</div>
                         </div>
                         <div style="display:flex;gap:4px;flex-shrink:0">
                             ${a.serve_url ? `
-                                <button class="btn btn-sm btn-outline-primary" onclick="StoryEditor._use3DAsset('${a.viewer_type === 'potree' ? 'potree' : 'cesium'}','${a.serve_url}')" title="${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}">
+                                <button class="btn btn-sm btn-outline-primary" onclick="StoryEditor._use3DAsset('${a.viewer_type === 'potree' ? 'potree' : 'cesium'}','${App.escHtml(a.serve_url)}')" title="${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}">
                                     <i class="bi bi-${a.viewer_type === 'potree' ? 'cloud-fill' : 'badge-3d'}"></i> ${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}
                                 </button>` : ''}
                             <button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._delete3DAsset('${a.asset_id}')" title="${t('editor.my3d_delete')}">
@@ -4908,8 +5170,8 @@ const StoryEditor = {
 
             // Quota display
             if (quotaEl && quota) {
-                const usedMB = (quota.storage_used_bytes || 0) / 1024 / 1024;
-                const limitMB = quota.storage_limit_mb || 500;
+                const usedMB = Number(quota.used_mb ?? ((quota.storage_used_bytes || 0) / 1024 / 1024)) || 0;
+                const limitMB = Number(quota.limit_mb ?? quota.storage_limit_mb) || 500;
                 const pct = Math.min((usedMB / limitMB) * 100, 100);
                 const barColor = pct > 90 ? 'bg-danger' : pct > 70 ? 'bg-warning' : 'bg-success';
                 quotaEl.innerHTML = `
@@ -4921,7 +5183,7 @@ const StoryEditor = {
             }
         } catch (err) {
             container.innerHTML = `<div style="text-align:center;padding:10px;color:var(--tm-text-muted);font-size:12px">
-                <i class="bi bi-exclamation-triangle"></i> ${err.message}
+                <i class="bi bi-exclamation-triangle"></i> ${App.escHtml(err.message)}
             </div>`;
         }
     },
@@ -4980,9 +5242,27 @@ const StoryEditor = {
             return;
         }
 
-        const geojson = layerData.geojson || layerData.source_config?.data;
-        if (!geojson || !geojson.features || geojson.features.length === 0) {
-            App.toast('No features found', 'warning');
+        // The features are inside the layer when it was made in the app, and in a
+        // file when it was uploaded or imported. Only the first case was read, so
+        // for every uploaded layer the table said there was nothing to show.
+        const src = layerData.source_config || {};
+        const editable = layerData.layer_type === 'geojson';
+        let geojson = (src.data && typeof src.data === 'object') ? src.data : null;
+        try {
+            if (!geojson && layerData.layer_type === 'wfs') {
+                const res = await fetch(`/api/wfs-proxy/features?url=${encodeURIComponent(src.url)}&type_name=${encodeURIComponent(src.typeName || '')}&max_features=${src.maxFeatures || 1000}`);
+                if (res.ok) geojson = await res.json();
+            } else if (!geojson && typeof (src.url || src.data) === 'string') {
+                const res = await fetch(src.url || src.data);
+                if (res.ok) geojson = await res.json();
+            }
+        } catch { /* reported just below */ }
+        if (!geojson || !Array.isArray(geojson.features) || geojson.features.length === 0) {
+            App.toast(t('editor.attr_no_features'), 'warning');
+            return;
+        }
+        if (geojson.features.length > 2000) {
+            App.toast(t('editor.attr_too_many', { n: geojson.features.length }), 'warning');
             return;
         }
 
@@ -5009,14 +5289,16 @@ const StoryEditor = {
             const geomType = f.geometry?.type || '?';
             tableHtml += `<tr data-feature-idx="${idx}">
                 <td>${idx + 1}</td>
-                <td><small class="text-muted">${geomType}</small></td>
-                ${columns.map(c => `<td contenteditable="true" data-prop="${App.escHtml(c)}">${App.escHtml(String(f.properties?.[c] ?? ''))}</td>`).join('')}
-                <td><button class="btn btn-sm btn-outline-danger attr-delete-row" data-idx="${idx}" title="${t('editor.delete_row')}"><i class="bi bi-trash"></i></button></td>
+                <td><small class="text-muted">${App.escHtml(geomType)}</small></td>
+                ${columns.map(c => `<td contenteditable="${editable}" data-prop="${App.escHtml(c)}">${App.escHtml(String(f.properties?.[c] ?? ''))}</td>`).join('')}
+                <td>${editable ? `<button class="btn btn-sm btn-outline-danger attr-delete-row" data-idx="${idx}" title="${t('editor.delete_row')}"><i class="bi bi-trash"></i></button>` : ''}</td>
             </tr>`;
         });
         tableHtml += `</tbody></table></div>
             <div class="d-flex gap-2 mt-2">
-                <button class="btn btn-sm btn-outline-secondary" id="attr-add-column"><i class="bi bi-plus-circle"></i> ${t('editor.add_column')}</button>
+                ${editable
+                    ? `<button class="btn btn-sm btn-outline-secondary" id="attr-add-column"><i class="bi bi-plus-circle"></i> ${t('editor.add_column')}</button>`
+                    : `<small class="text-muted"><i class="bi bi-lock"></i> ${t('editor.attr_readonly')}</small>`}
             </div>
         `;
 
@@ -5027,7 +5309,7 @@ const StoryEditor = {
             size: 'xl',
             onConfirm: async () => {
                 const table = document.getElementById('attr-table');
-                if (!table) return true;
+                if (!table || !editable) return true;
 
                 const rows = table.querySelectorAll('tbody tr');
                 const deletedIdxs = new Set();
@@ -5043,10 +5325,26 @@ const StoryEditor = {
                     if (deletedIdxs.has(fidx)) return;
                     const feature = JSON.parse(JSON.stringify(geojson.features[fidx]));
                     const cells = row.querySelectorAll('td[contenteditable="true"]');
+                    if (!feature.properties) feature.properties = {};
                     cells.forEach(cell => {
                         const propName = cell.dataset.prop;
-                        if (propName) {
-                            feature.properties[propName] = cell.textContent.trim();
+                        if (!propName) return;
+                        const text = cell.textContent.trim();
+                        const original = geojson.features[fidx].properties?.[propName];
+                        // A cell is text, the value under it may not be. Writing
+                        // every cell back as a string turned numbers into "241",
+                        // and a layer coloured by size stopped being coloured.
+                        if (String(original ?? '') === text) {
+                            if (original !== undefined) feature.properties[propName] = original;
+                            else if (text !== '') feature.properties[propName] = text;
+                        } else if (typeof original === 'number' && text !== '' && isFinite(Number(text.replace(',', '.')))) {
+                            feature.properties[propName] = Number(text.replace(',', '.'));
+                        } else if (typeof original === 'boolean' && /^(true|false)$/i.test(text)) {
+                            feature.properties[propName] = /^true$/i.test(text);
+                        } else if (original === undefined && text !== '' && /^-?\d+([.,]\d+)?$/.test(text)) {
+                            feature.properties[propName] = Number(text.replace(',', '.'));
+                        } else {
+                            feature.properties[propName] = text;
                         }
                     });
                     updatedFeatures.push(feature);
@@ -5055,15 +5353,16 @@ const StoryEditor = {
                 const updatedGeojson = { ...geojson, features: updatedFeatures };
 
                 try {
-                    await fetch(`/api/layers/${layerId}`, {
-                        method: 'PUT',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': 'Bearer ' + (Api._token || localStorage.getItem('tm_token')),
-                        },
-                        body: JSON.stringify({ geojson: updatedGeojson }),
-                    });
-                    App.toast(t('editor.save_attributes') + ' OK', 'success');
+                    // The edited features become the layer's own data. This used
+                    // to send a "geojson" field the server does not have, ignore
+                    // the refusal, and report success.
+                    const { url: _file, ...rest } = src;
+                    const sourceConfig = { ...rest, type: 'geojson', data: updatedGeojson };
+                    await Api.updateLayer(layerId, { source_config: sourceConfig });
+                    const local = this._layers.find(l => l.layer_id === layerId);
+                    if (local) local.source_config = sourceConfig;
+                    TmMap.getMap()?.getSource(`layer-${layerId}`)?.setData(updatedGeojson);
+                    App.toast(t('editor.attr_saved', { n: updatedFeatures.length }), 'success');
                 } catch (err) {
                     App.toast(err.message, 'danger');
                 }
@@ -5225,14 +5524,15 @@ const StoryEditor = {
                     const hideToolbar = document.getElementById('embed-hide-toolbar')?.checked;
                     const hideNav = document.getElementById('embed-hide-nav')?.checked;
 
-                    let embedUrl = baseUrl + '?story=' + storyId + '&embed=true';
+                    let embedUrl = baseUrl + '?embed=' + storyId;
                     if (startSlide) embedUrl += '&slide=' + startSlide;
                     if (theme) embedUrl += '&theme=' + theme;
                     if (autoplay) embedUrl += '&autoplay=true';
                     if (hideToolbar) embedUrl += '&toolbar=false';
                     if (hideNav) embedUrl += '&nav=false';
 
-                    const code = `<iframe src="${embedUrl}" width="${width}" height="${height}" frameborder="0" allow="fullscreen" style="border:none;border-radius:8px"></iframe>`;
+                    const attr = v => String(v).replace(/[^0-9a-z%.]/gi, '');
+                    const code = `<iframe src="${embedUrl}" width="${attr(width)}" height="${attr(height)}" frameborder="0" allow="fullscreen" style="border:none;border-radius:8px"></iframe>`;
 
                     document.getElementById('embed-code-output').value = code;
 
@@ -5240,7 +5540,7 @@ const StoryEditor = {
                     const preview = document.getElementById('embed-preview-frame');
                     preview.innerHTML = `<div style="width:100%;height:120px;background:#0d1117;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#8b949e;">
                         <i class="bi bi-play-circle" style="font-size:24px;margin-bottom:4px"></i>
-                        <span>${width} x ${height}</span>
+                        <span>${App.escHtml(width)} x ${App.escHtml(height)}</span>
                         <span>${autoplay ? 'Autoplay' : ''} ${theme ? theme : ''} ${startSlide ? 'Slide ' + (parseInt(startSlide) + 1) : ''}</span>
                     </div>`;
                 };

@@ -965,6 +965,26 @@
     font-size: 12px;
 }
 
+/* A layer coloured by its data: the layer name, then one row per class */
+.legend-heading {
+    color: #1e293b;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 0 2px;
+}
+.legend-item-class { padding: 2px 0 2px 2px; }
+
+/* On a phone the legend would sit on top of the text card docked at the bottom */
+@media (max-width: 768px) {
+    .viewer-legend {
+        top: 56px;
+        bottom: auto;
+        left: 8px;
+        max-width: 60vw;
+        padding: 8px 10px;
+    }
+}
+
 /* ── Marker Icon Grid ─────────────────── */
 .marker-icon-grid {
     display: grid;

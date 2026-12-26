@@ -136,6 +136,17 @@
     height: 100%;
 }
 
+/* The globe's credits are the attribution its imagery and terrain ask for. They
+   sit bottom-right, clear of the slide card (bottom-left) and of the previous/next
+   buttons. */
+#viewer-cesium .cesium-viewer-bottom {
+    left: auto;
+    right: 76px;
+    bottom: 6px;
+    font-size: 10px;
+}
+#viewer-cesium .cesium-credit-logoContainer img { height: 18px; }
+
 .maplibregl-ctrl-attrib {
     font-size: 10px !important;
     background: rgba(0,0,0,0.5) !important;
@@ -159,7 +170,22 @@
     overflow-y: auto;
     scroll-behavior: smooth;
     scroll-snap-type: y mandatory;
+    /* This layer covers the map. With a mouse it lets everything through where
+       there is no text, so the map below is dragged, zoomed and clicked directly;
+       the cards and the full-screen slides turn pointer events back on for
+       themselves, and the wheel over a card still scrolls the story. */
+    pointer-events: none;
 }
+
+/* On a touch screen the layer keeps the gestures: swiping anywhere is how the
+   story is scrolled there. Taps are handed to the map by the viewer. */
+@media (hover: none) and (pointer: coarse) {
+    .viewer-narrative-scroll { pointer-events: auto; }
+}
+
+/* While a reader is choosing where to put a contribution the map gets every
+   gesture, whatever the device. */
+#story-viewer.tm-placing .viewer-narrative-scroll { pointer-events: none; }
 
 /* ── Base Slide ──────────────────────── */
 .viewer-slide {
@@ -1259,8 +1285,99 @@
     margin-top: 4px;
 }
 
+/* The pin of a contribution still being written, and of one already sent but
+   not yet moderated: both belong to this reader only. */
+.tm-contribution-marker.tm-contribution-draft {
+    color: #4f6df5;
+    font-size: 34px;
+    width: 40px;
+    height: 40px;
+    cursor: grab;
+    z-index: 3;
+}
+.tm-contribution-marker.tm-contribution-draft:active { cursor: grabbing; }
+.tm-contribution-marker.tm-contribution-pending { opacity: 0.55; }
+
+.tm-contribution-popup .contrib-pending {
+    font-size: 11px;
+    font-weight: 600;
+    color: #92600a;
+    background: #fdf3d7;
+    border-radius: 6px;
+    padding: 4px 8px;
+    margin-bottom: 8px;
+}
+
+/* Shown for as long as the reader is choosing the spot */
+.tm-contribution-banner {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+    padding: 8px 8px 8px 16px;
+    border-radius: 24px;
+    background: rgba(15,23,42,0.92);
+    color: #fff;
+    font-size: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35);
+}
+.tm-contribution-banner i { color: #8fa4ff; }
+.tm-contribution-banner-cancel {
+    border: 1px solid rgba(255,255,255,.35);
+    background: transparent;
+    color: #fff;
+    border-radius: 16px;
+    padding: 3px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tm-contribution-banner-cancel:hover { background: rgba(255,255,255,.14); }
+
+/* The form: a panel of the viewer, above the narrative layer */
+.tm-contribution-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 132px;
+    z-index: 1100;
+    width: 340px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 210px);
+    overflow-y: auto;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: #fff;
+    color: #1e293b;
+    box-shadow: 0 12px 40px rgba(0,0,0,.3);
+}
+.tm-contribution-where {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 12px;
+}
+.tm-contribution-where-hint {
+    display: block;
+    font-size: 11px;
+    color: #94a3b8;
+}
+@media (max-width: 640px) {
+    .tm-contribution-panel {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+        max-height: 62vh;
+    }
+}
+
 .tm-contribution-form {
-    padding: 4px 0;
+    padding: 0;
+    margin: 0;
 }
 .tm-contribution-form h5 {
     margin: 0 0 12px;
@@ -1395,7 +1512,11 @@
 }
 .tm-imgcmp {
     position: relative;
-    width: 100%;
+    /* As wide as the card, but never so wide that the height it implies leaves
+       the screen: the whole pair has to be visible to be compared. */
+    width: min(100%, calc((100vh - 330px) * var(--tm-imgcmp-ratio, 1.7778)));
+    min-width: min(100%, 260px);
+    margin-inline: auto;
     aspect-ratio: 16 / 9;
     overflow: hidden;
     border-radius: var(--tm-radius-sm, 10px);

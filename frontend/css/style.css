@@ -897,13 +897,28 @@ body:not(.is-admin) .admin-only { display: none !important; }
         width: 100% !important;
         max-width: 100% !important;
         position: relative !important;
-        background: rgba(13, 17, 23, 0.85) !important;
-        backdrop-filter: blur(8px) !important;
-        bottom: 0 !important;
-        top: auto !important;
+        /* No background here. This used to force a near-black one, while the text
+           kept the dark colour of the light card it was written for: on a phone
+           every side-by-side slide was dark grey on black. The card keeps its own
+           background, so it also follows the story theme. */
         max-height: 45vh !important;
         overflow-y: auto !important;
-        border-radius: 12px 12px 0 0 !important;
+    }
+
+    /* ...and they sit at the bottom, so the upper half of the screen is map.
+       Centred, the card covered the very thing the slide was pointing at. The
+       bottom padding keeps it clear of the previous/next buttons. */
+    .viewer-slide[data-layout="side-left"],
+    .viewer-slide[data-layout="side-right"] {
+        align-items: flex-end;
+        padding-bottom: 84px;
+    }
+
+    /* The contribute button moves to the free corner, away from those buttons */
+    .tm-contribute-btn {
+        right: auto !important;
+        left: 12px;
+        bottom: 26px !important;
     }
 
     /* Center layout: smaller text overlay */
@@ -973,7 +988,8 @@ body:not(.is-admin) .admin-only { display: none !important; }
 
 /* Touch-friendly: larger tap targets everywhere */
 @media (pointer: coarse) {
-    .viewer-slide-content a,
+    /* Buttons only. This used to include links, which turned every link inside a
+       paragraph into a 44px-tall box and broke the line around it. */
     .viewer-slide-content button {
         min-height: 44px;
         display: inline-flex;

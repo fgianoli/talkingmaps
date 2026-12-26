@@ -7,6 +7,7 @@ import re
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from core.security import get_current_user
+from core.safe_http import is_language_code
 
 router = APIRouter()
 
@@ -96,6 +97,9 @@ async def wikipedia_search(
     _user: dict = Depends(get_current_user),
 ):
     """Search Wikipedia articles by text with coordinates."""
+    # Same check as /wikipedia/nearby: lang is part of the hostname
+    if not is_language_code(lang):
+        raise HTTPException(status_code=400, detail="Codice lingua non valido")
     async with httpx.AsyncClient(timeout=10, headers=HEADERS) as client:
         resp = await client.get(
             f"https://{lang}.wikipedia.org/w/api.php",

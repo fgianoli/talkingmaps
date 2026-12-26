@@ -1,27 +1,28 @@
 {
   "talkingmaps_version": "2.0",
   "demo_slug": "demo-numeri-e-mappe",
+  "demo_version": 2,
   "story": {
-    "title": "Numeri e mappe: gli effetti narrativi",
-    "description": "Dimostrazione dei tre effetti narrativi: numeri chiave animati, transizioni del testo e confronto immagini prima/dopo.",
+    "title": "Numeri e mappe: il lago d'Aral prima e dopo",
+    "description": "Numeri chiave animati, transizioni del testo e confronto prima/dopo su due immagini satellitari NASA dello stesso lago, a ventiquattro anni di distanza.",
     "theme": {},
     "settings": {
       "theme": "dark",
       "navigation_mode": "guided"
     },
-    "cover_image": "/img/demo/cover-numeri.svg"
+    "cover_image": "/img/demo/aral-2000.jpg"
   },
   "slides": [
     {
       "layout": "cover",
-      "title": "Raccontare con i numeri",
-      "narrative": "<h1>Raccontare con i numeri</h1><p>Una data story si apre quasi sempre con le cifre che colpiscono. Scorri per vederle salire da zero.</p><p><em>I valori di questa storia sono di esempio: servono solo a mostrare come funzionano gli effetti.</em></p>",
+      "title": "Il lago che non c'è più",
       "position": 0,
+      "narrative": "<h1>Il lago che non c'è più</h1><p>Nel 1960 il lago d'Aral era il quarto lago del mondo. Oggi, dove c'era l'acqua, c'è un deserto che ha un nome: Aralkum.</p><p><em>Scorri: prima i numeri, poi le due immagini. Sono dati veri e fotografie vere, riprese dallo stesso satellite.</em></p>",
       "map_center": {
-        "lng": 12.5674,
-        "lat": 41.8719
+        "lng": 59.9,
+        "lat": 45.2
       },
-      "map_zoom": 4.5,
+      "map_zoom": 5,
       "style_overrides": {
         "transition": "reveal-words"
       }
@@ -29,8 +30,8 @@
     {
       "layout": "text-only",
       "title": "Quattro numeri, una storia",
-      "narrative": "<h2>Quattro numeri, una storia</h2><p>Ogni cifra parte da zero quando la slide entra in vista. Prefisso, suffisso e decimali si impostano uno per uno, e la formattazione segue la lingua del lettore.</p>",
       "position": 1,
+      "narrative": "<h2>Quattro numeri, una storia</h2><p>Ogni cifra parte da zero quando la slide entra in vista. Prefisso, suffisso e decimali si impostano uno per uno, e la formattazione segue la lingua del lettore.</p>",
       "style_overrides": {
         "transition": "stagger",
         "card_style": "full-width",
@@ -38,36 +39,36 @@
         "stats": {
           "items": [
             {
-              "value": 332,
-              "label": "Superficie",
-              "suffix": " mln km²",
+              "value": 68000,
+              "label": "Superficie nel 1960",
               "prefix": "",
+              "suffix": " km²",
               "decimals": 0,
-              "desc": "Valore di esempio"
+              "desc": "poco meno dell'Irlanda"
             },
             {
-              "value": 65,
-              "label": "Quota interessata",
-              "suffix": "%",
+              "value": 4,
+              "label": "Posto nel mondo",
               "prefix": "",
+              "suffix": "°",
               "decimals": 0,
-              "desc": ""
+              "desc": "fra i laghi più estesi, nel 1960"
             },
             {
-              "value": 3.4,
-              "label": "Impatto stimato",
-              "prefix": "€",
-              "suffix": " mld",
-              "decimals": 1,
-              "desc": ""
-            },
-            {
-              "value": 34,
-              "label": "Aree monitorate",
+              "value": 2,
+              "label": "Fiumi deviati",
               "prefix": "",
               "suffix": "",
               "decimals": 0,
-              "desc": ""
+              "desc": "Amu Darya e Syr Darya, per irrigare il cotone"
+            },
+            {
+              "value": 10,
+              "label": "Rimasto nel 2007",
+              "prefix": "",
+              "suffix": "%",
+              "decimals": 0,
+              "desc": "della superficie originaria"
             }
           ],
           "columns": 4,
@@ -78,44 +79,70 @@
     {
       "layout": "text-only",
       "title": "Prima e dopo",
-      "narrative": "<h2>Prima e dopo</h2><p>Trascina la maniglia per confrontare le due immagini. Funziona anche col click e con le frecce della tastiera.</p>",
       "position": 2,
+      "narrative": "<h2>Prima e dopo</h2><p>Trascina la maniglia. A sinistra il 4 settembre 2000, a destra il 9 settembre 2024: stessa area, stesso sensore (MODIS, sul satellite Terra della NASA). Funziona anche col click e con le frecce della tastiera.</p>",
       "style_overrides": {
         "transition": "fade",
         "card_style": "full-width",
         "image_compare": {
-          "before_url": "/img/demo/copertura-2010.svg",
-          "after_url": "/img/demo/copertura-2024.svg",
-          "before_label": "2010",
-          "after_label": "2024",
-          "aspect": "21/9",
+          "before_url": "/img/demo/aral-2000.jpg",
+          "after_url": "/img/demo/aral-2024.jpg",
+          "before_label": "4 settembre 2000",
+          "after_label": "9 settembre 2024",
+          "aspect": "3/2",
           "start": 50
         }
       }
     },
     {
+      "layout": "side-left",
+      "title": "Sulla mappa",
+      "position": 3,
+      "narrative": "<h2>Sulla mappa</h2><p>Gli effetti si combinano con tutto il resto. Qui la camera si sposta sul lago e tre segnaposto fissano i luoghi della storia: <strong>Aral</strong>, il porto rimasto a decine di chilometri dall'acqua; <strong>Moynaq</strong>, con il suo cimitero di pescherecci nella sabbia; la <strong>diga di Kokaral</strong>, completata nel 2005, che ha fatto risalire il livello del bacino nord.</p><p>Questa slide usa la transizione a cascata: titolo e paragrafi entrano uno dopo l'altro.</p>",
+      "map_center": {
+        "lng": 60.1,
+        "lat": 45.2
+      },
+      "map_zoom": 6.3,
+      "map_animation": "cinematic",
+      "style_overrides": {
+        "transition": "stagger"
+      },
+      "markers": [
+        {
+          "lng": 61.667,
+          "lat": 46.8,
+          "title": "Aral (Aralsk)",
+          "popup_content": "<p>Era il principale porto peschereccio del lago, sulla sponda nord.</p>",
+          "icon": "water|medium|circle",
+          "color": "#1f6f8c"
+        },
+        {
+          "lng": 59.033,
+          "lat": 43.767,
+          "title": "Moynaq",
+          "popup_content": "<p>Città portuale uzbeka. Le navi sono rimaste dove il lago le ha lasciate.</p>",
+          "icon": "flag-fill|medium|circle",
+          "color": "#8c6d1f"
+        },
+        {
+          "lng": 60.77,
+          "lat": 46.1,
+          "title": "Diga di Kokaral",
+          "popup_content": "<p>Separa il bacino nord da quello sud. Completata nel 2005.</p>",
+          "icon": "building|medium|circle",
+          "color": "#1f9d61"
+        }
+      ]
+    },
+    {
       "layout": "text-only",
       "title": "A cosa serve",
-      "narrative": "<h2>A cosa serve</h2><p>Due date satellitari sulla stessa area. Un sito prima e dopo un intervento. Una fotografia storica accanto a una attuale.</p><p>Il confronto affiancato costringe l'occhio a cercare la differenza, e la trova da solo: è più efficace di qualsiasi didascalia che la descriva.</p>",
-      "position": 3,
+      "position": 4,
+      "narrative": "<h2>A cosa serve</h2><p>Due date satellitari sulla stessa area. Un sito prima e dopo un intervento. Una fotografia storica accanto a una attuale. Il confronto affiancato costringe l'occhio a cercare la differenza, e la trova da solo: è più efficace di qualsiasi didascalia che la descriva.</p><p><em>Immagini: NASA Worldview / GIBS, MODIS Terra, colore reale (pubblico dominio). Cifre: voce «Aral Sea» di Wikipedia.</em></p>",
       "style_overrides": {
         "transition": "stagger",
         "card_style": "card"
-      }
-    },
-    {
-      "layout": "side-left",
-      "title": "E la mappa",
-      "narrative": "<h2>E la mappa</h2><p>Gli effetti si combinano con tutto il resto: la camera si sposta per slide, i layer si accendono e si spengono, i grafici stanno dentro al testo.</p><p>Questa slide usa la transizione a cascata: titolo e paragrafi entrano uno dopo l'altro.</p>",
-      "position": 4,
-      "map_center": {
-        "lng": 9.19,
-        "lat": 45.4642
-      },
-      "map_zoom": 11,
-      "map_animation": "flyTo",
-      "style_overrides": {
-        "transition": "stagger"
       }
     }
   ],

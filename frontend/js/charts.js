@@ -22,6 +22,17 @@ const TmCharts = {
 
         // Apply dark theme defaults
         const defaults = this._darkThemeDefaults();
+        // ...with the text in the colour of the place the chart sits in. The
+        // defaults assume a dark panel; on a light slide card the legend was
+        // near-white on white and could not be read.
+        try {
+            const ink = getComputedStyle(canvas).color;
+            if (ink) {
+                defaults.options.plugins.legend.labels.color = ink;
+                defaults.options.scales.x.grid.color = 'rgba(128,128,128,0.16)';
+                defaults.options.scales.y.grid.color = 'rgba(128,128,128,0.16)';
+            }
+        } catch { /* keep the defaults */ }
         const mergedConfig = this._mergeConfig(defaults, config);
 
         const chart = new Chart(canvas, mergedConfig);
@@ -151,6 +162,39 @@ const TmCharts = {
         container.innerHTML = `<canvas id="${canvasId}"></canvas>`;
 
         const type = chartConfig.type;
+
+        // Several series: {labels, datasets: [{label, data}, ...]}, which is what
+        // the chart wizard writes when more than one column is ticked. The
+        // single-series creators below read chartConfig.data and threw on it.
+        if (Array.isArray(chartConfig.datasets) && chartConfig.datasets.length) {
+            const flat = this._paletteFlat();
+            const circular = type === 'pie' || type === 'doughnut';
+            const outlined = type === 'line' || type === 'radar';
+            this.create(canvasId, {
+                type,
+                data: {
+                    labels: chartConfig.labels || [],
+                    datasets: chartConfig.datasets.map((ds, i) => ({
+                        label: ds.label || `Serie ${i + 1}`,
+                        data: ds.data || [],
+                        backgroundColor: circular
+                            ? this._palette((ds.data || []).length)
+                            : flat[i % flat.length] + (outlined ? '33' : 'cc'),
+                        borderColor: flat[i % flat.length],
+                        borderWidth: outlined ? 2 : 0,
+                        borderRadius: type === 'bar' ? 6 : 0,
+                        tension: 0.4,
+                        fill: type === 'line' ? false : undefined,
+                    })),
+                },
+                options: {
+                    ...(chartConfig.options || {}),
+                    plugins: { legend: { display: true, position: 'bottom' }, ...(chartConfig.options?.plugins || {}) },
+                },
+            });
+            return;
+        }
+
         switch (type) {
             case 'bar':
                 this.bar(canvasId, chartConfig.labels, chartConfig.data, chartConfig.options);
@@ -179,6 +223,18 @@ const TmCharts = {
      * @param {Array} widgets - [{ label, value, icon, color, change }]
      */
     renderDashboardWidgets(container, widgets) {
+        // Every field comes from the story. Text is escaped; icon and colour go
+        // into attributes, so they are reduced to what an icon name and a colour
+        // can be. A value that is not a list is no widgets, not a broken story.
+        const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const colour = c => (/^(#[0-9a-f]{3,8}|[a-z]{3,20}|var\(--[a-z0-9-]+\))$/i.test(String(c || '')) ? c : 'var(--tm-primary)');
+        widgets = (Array.isArray(widgets) ? widgets : []).filter(w => w && typeof w === 'object').map(w => ({
+            label: esc(w.label),
+            value: esc(w.value),
+            icon: String(w.icon || '').replace(/[^a-z0-9-]/gi, ''),
+            color: colour(w.color),
+            change: w.change === undefined || w.change === null || !isFinite(Number(w.change)) ? undefined : Number(w.change),
+        }));
         container.innerHTML = widgets.map(w => `
             <div class="dashboard-widget">
                 ${w.icon ? `<div style="font-size:24px;color:${w.color || 'var(--tm-primary)'};margin-bottom:4px"><i class="bi bi-${w.icon}"></i></div>` : ''}

@@ -4,14 +4,14 @@ Extends the WMS proxy with capabilities parsing and WFS support.
 """
 from urllib.parse import urlparse, urlencode
 from fastapi import APIRouter, HTTPException, Query, Depends
-from core.safe_http import fetch_validated
+from core.safe_http import fetch_validated, is_public_host, proxied_data_type, PROXY_HEADERS, MAX_PROXY_BYTES
 from fastapi.responses import Response
 import httpx
 import xml.etree.ElementTree as ET
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
-from core.security import get_current_user
+from core.security import get_current_user, get_current_user_optional
 
 router = APIRouter()
 
@@ -32,25 +32,22 @@ _BLOCKED_NETWORKS = [
 
 
 def _is_private_host(hostname: str) -> bool:
-    """Check if hostname resolves to a private/internal IP."""
-    try:
-        for info in socket.getaddrinfo(hostname, None):
-            addr = ipaddress.ip_address(info[4][0])
-            for net in _BLOCKED_NETWORKS:
-                if addr in net:
-                    return True
-    except (socket.gaierror, ValueError):
-        pass
-    return False
+    """Whether a hostname must not be proxied (see core.safe_http.is_public_host).
+
+    The list of private ranges that used to live here missed the unspecified
+    address: "0.0.0.0" passed, and connecting to it reaches this very container.
+    A name that does not resolve counts as private too.
+    """
+    return not is_public_host(hostname)
 
 
-async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = None) -> bool:
+async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = None, registered_layers: bool = False) -> bool:
     """Check against static whitelist + user's service catalog. Block private IPs."""
     from routers.wms_proxy import ALLOWED_HOSTS
     try:
         parsed = urlparse(url)
         host = parsed.hostname
-        if not host:
+        if not host or parsed.scheme not in ("http", "https"):
             return False
         # Block private/internal IPs (SSRF protection)
         if _is_private_host(host):
@@ -62,6 +59,17 @@ async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = Non
             result = await db.execute(
                 text("SELECT id FROM service_catalog WHERE owner_id = :uid AND url LIKE :pattern"),
                 {"uid": user_id, "pattern": f"%{host}%"}
+            )
+            if result.fetchone():
+                return True
+        # A host some author has already registered a WFS layer on. This is what
+        # lets a story's readers load that layer: the map fetches it without a
+        # token, and most readers have no account to begin with.
+        if db and registered_layers:
+            result = await db.execute(
+                text("""SELECT 1 FROM layers
+                        WHERE layer_type = 'wfs' AND source_config->>'url' LIKE :pattern LIMIT 1"""),
+                {"pattern": f"%://{host}%"}
             )
             if result.fetchone():
                 return True
@@ -178,11 +186,18 @@ async def get_features(
     type_name: str = Query(..., description="Feature type name"),
     max_features: int = Query(1000, description="Max features to return"),
     srs: str = Query("EPSG:4326", description="Output SRS"),
-    user: dict = Depends(get_current_user),
+    user: dict | None = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_db),
 ):
-    """Proxy WFS GetFeature, return GeoJSON."""
-    if not await _is_host_allowed(url, db, user["id"]):
+    """Proxy WFS GetFeature, return GeoJSON.
+
+    No login required: MapLibre fetches a layer's source by URL and sends no
+    Authorization header, so with a mandatory login a WFS layer never loaded — not
+    in the editor and not for readers. The host check is what guards this route.
+    """
+    user_id = user["id"] if user else None
+    max_features = max(1, min(max_features, 10000))
+    if not await _is_host_allowed(url, db, user_id, registered_layers=True):
         raise HTTPException(status_code=403, detail="Host non consentito")
 
     params = {
@@ -200,16 +215,15 @@ async def get_features(
     try:
         async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
             resp = await fetch_validated(
-                client, full_url, lambda u: _is_host_allowed(u, db, user["id"])
+                client, full_url, lambda u: _is_host_allowed(u, db, user_id, registered_layers=True)
             )
-            content_type = resp.headers.get("content-type", "application/json")
+            if len(resp.content) > MAX_PROXY_BYTES:
+                raise HTTPException(status_code=502, detail="Risposta del servizio remoto troppo grande")
+            # Never the remote server's own content type: see proxied_data_type
             return Response(
                 content=resp.content,
-                media_type=content_type,
-                headers={
-                    "Cache-Control": "public, max-age=3600",
-                    "Access-Control-Allow-Origin": "*",
-                },
+                media_type=proxied_data_type(resp.headers.get("content-type")),
+                headers={"Cache-Control": "public, max-age=3600", **PROXY_HEADERS},
             )
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Timeout from WFS service")

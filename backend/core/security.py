@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy import text
 from core.config import settings
 
 security_scheme = HTTPBearer()
@@ -83,12 +84,56 @@ async def get_current_user(
     if await is_token_revoked(jti):
         raise HTTPException(status_code=401, detail="Token revocato")
 
+    # The token only proves who signed in and when. Whether that account may still
+    # act, and with which role, is read from the database on every request: a
+    # token used to keep its role and keep working for hours after the account
+    # was disabled, demoted, or had its password changed.
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Token non valido")
+    account = await _load_account(user_id)
+    if not account or not account["active"]:
+        raise HTTPException(status_code=401, detail="Account non attivo")
+    valid_after = account["valid_after"]
+    if valid_after is not None and float(payload.get("iat", 0)) < float(valid_after):
+        raise HTTPException(status_code=401, detail="Sessione scaduta: accedi di nuovo")
+
     return {
-        "id": int(payload["sub"]),
-        "username": payload["username"],
-        "role": payload["role"],
+        "id": user_id,
+        "username": account["username"],
+        "role": account["role"],
         "token": token,
     }
+
+
+async def _load_account(user_id: int) -> dict | None:
+    """The account behind a token, as it stands now."""
+    from core.database import AsyncSessionSystem
+
+    async with AsyncSessionSystem() as db:
+        result = await db.execute(
+            text(
+                "SELECT username, role, active, EXTRACT(EPOCH FROM tokens_valid_after) AS valid_after "
+                "FROM users WHERE id = :id"
+            ),
+            {"id": user_id},
+        )
+        row = result.mappings().fetchone()
+        return dict(row) if row else None
+
+
+async def invalidate_user_tokens(db, user_id: int) -> None:
+    """End every session of an account: tokens issued before now stop working.
+
+    Call it inside the transaction that changes a password or disables the
+    account. The moment is cut to the second because a token's "issued at" is,
+    so the token handed out right after this call is not caught by it.
+    """
+    await db.execute(
+        text("UPDATE users SET tokens_valid_after = date_trunc('second', timezone('utc', NOW())) WHERE id = :id"),
+        {"id": user_id},
+    )
 
 
 async def get_current_user_optional(

@@ -15,7 +15,9 @@ class Settings(BaseSettings):
     # Create the sample public storymaps in backend/demo at startup. Off by default:
     # an organisation deploying TalkingMaps for its own work does not necessarily
     # want sample content in the dashboard.
-    SEED_DEMO_STORIES: bool = False
+    # "true" creates the ones that are missing; "refresh" also replaces those whose
+    # seed file has since been improved (see core/seed_demo.py).
+    SEED_DEMO_STORIES: str = "false"
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     MICROSOFT_CLIENT_ID: str = ""
@@ -29,6 +31,14 @@ class Settings(BaseSettings):
     CDSE_CLIENT_ID: str = ""
     CDSE_CLIENT_SECRET: str = ""
     DEFAULT_STORAGE_LIMIT_MB: int = 1024  # 1GB default per user
+
+    @property
+    def seed_demo_mode(self) -> str:
+        """"off", "create" or "refresh"."""
+        value = str(self.SEED_DEMO_STORIES or "").strip().lower()
+        if value == "refresh":
+            return "refresh"
+        return "create" if value in ("1", "true", "yes", "on") else "off"
 
     @property
     def origins_list(self) -> list[str]:

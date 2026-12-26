@@ -1,6 +1,7 @@
 {
   "talkingmaps_version": "2.0",
   "demo_slug": "demo-giro-d-italia",
+  "demo_version": 2,
   "story": {
     "title": "Un giro d'Italia in quattro tappe",
     "description": "Tour guidato con transizioni cinematiche fra quattro città italiane. Mostra le animazioni della camera, i layout affiancati e i marker.",
@@ -26,12 +27,18 @@
       "style_overrides": {
         "transition": "reveal-words",
         "card_style": "card"
+      },
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 1
+        }
       }
     },
     {
       "layout": "side-left",
       "title": "Roma",
-      "narrative": "<h2>Roma</h2><p>Il Colosseo è l'anfiteatro più grande mai costruito. I lavori cominciarono sotto Vespasiano e si conclusero sotto Tito, nel 80 d.C.</p><p>La transizione verso questa tappa usa l'animazione <strong>cinematic</strong>: la camera si allontana, attraversa il territorio e scende sulla destinazione.</p>",
+      "narrative": "<h2>Roma</h2><p>Il Colosseo è l'anfiteatro più grande mai costruito. I lavori cominciarono sotto Vespasiano e si conclusero sotto Tito, nell'80 d.C.</p><p>La transizione verso questa tappa usa l'animazione <strong>cinematic</strong>: la camera si allontana, attraversa il territorio e scende sulla destinazione.</p>",
       "position": 1,
       "map_center": {
         "lng": 12.4922,
@@ -49,11 +56,17 @@
           "lng": 12.4922,
           "lat": 41.8902,
           "title": "Colosseo",
-          "popup_content": "<p>Anfiteatro Flavio, inaugurato nel 80 d.C.</p>",
-          "icon": "bi-geo-alt-fill|md|pin",
+          "popup_content": "<p>Anfiteatro Flavio, inaugurato nell'80 d.C.</p>",
+          "icon": "geo-alt-fill|medium|circle",
           "color": "#c1440e"
         }
-      ]
+      ],
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 0.45
+        }
+      }
     },
     {
       "layout": "side-right",
@@ -77,10 +90,16 @@
           "lat": 43.7731,
           "title": "Cattedrale di Santa Maria del Fiore",
           "popup_content": "<p>Cupola del Brunelleschi, completata nel 1436.</p>",
-          "icon": "bi-geo-alt-fill|md|pin",
+          "icon": "geo-alt-fill|medium|circle",
           "color": "#8c6d1f"
         }
-      ]
+      ],
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 0.45
+        }
+      }
     },
     {
       "layout": "side-left",
@@ -103,10 +122,16 @@
           "lat": 45.438,
           "title": "Ponte di Rialto",
           "popup_content": "<p>Il più antico dei ponti sul Canal Grande.</p>",
-          "icon": "bi-geo-alt-fill|md|pin",
+          "icon": "geo-alt-fill|medium|circle",
           "color": "#1f6f8c"
         }
-      ]
+      ],
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 0.45
+        }
+      }
     },
     {
       "layout": "side-right",
@@ -130,10 +155,16 @@
           "lat": 40.8218,
           "title": "Vesuvio",
           "popup_content": "<p>Vulcano attivo, 1281 m s.l.m.</p>",
-          "icon": "bi-triangle-fill|md|pin",
+          "icon": "triangle-fill|medium|circle",
           "color": "#a12f1c"
         }
-      ]
+      ],
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 0.45
+        }
+      }
     },
     {
       "layout": "full-map",
@@ -141,15 +172,109 @@
       "narrative": "",
       "position": 5,
       "map_center": {
-        "lng": 12.8,
-        "lat": 42.5
+        "lng": 12.9,
+        "lat": 42.9
       },
-      "map_zoom": 5.6,
+      "map_zoom": 5.7,
       "map_animation": "flyTo",
       "style_overrides": {
         "transition": "zoom"
-      }
+      },
+      "layer_visibility": {
+        "percorso": {
+          "visible": true,
+          "opacity": 1
+        }
+      },
+      "markers": [
+        {
+          "lng": 12.4922,
+          "lat": 41.8902,
+          "title": "Colosseo",
+          "popup_content": "<p>Anfiteatro Flavio, inaugurato nell'80 d.C.</p>",
+          "icon": "geo-alt-fill|medium|circle",
+          "color": "#c1440e"
+        },
+        {
+          "lng": 11.256,
+          "lat": 43.7731,
+          "title": "Cattedrale di Santa Maria del Fiore",
+          "popup_content": "<p>Cupola del Brunelleschi, completata nel 1436.</p>",
+          "icon": "geo-alt-fill|medium|circle",
+          "color": "#8c6d1f"
+        },
+        {
+          "lng": 12.3358,
+          "lat": 45.438,
+          "title": "Ponte di Rialto",
+          "popup_content": "<p>Il più antico dei ponti sul Canal Grande.</p>",
+          "icon": "geo-alt-fill|medium|circle",
+          "color": "#1f6f8c"
+        },
+        {
+          "lng": 14.426,
+          "lat": 40.8218,
+          "title": "Vesuvio",
+          "popup_content": "<p>Vulcano attivo, 1281 m s.l.m.</p>",
+          "icon": "triangle-fill|medium|circle",
+          "color": "#a12f1c"
+        }
+      ]
     }
   ],
-  "layers": []
+  "layers": [
+    {
+      "key": "percorso",
+      "name": "Il percorso",
+      "description": "La linea che unisce le quattro tappe, nell'ordine della storia.",
+      "layer_type": "geojson",
+      "public": true,
+      "style_config": {
+        "type": "line",
+        "paint": {
+          "line-color": "#c1440e",
+          "line-width": 3,
+          "line-dasharray": [
+            2,
+            1.5
+          ],
+          "line-opacity": 0.9
+        }
+      },
+      "source_config": {
+        "data": {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "properties": {
+                "nome": "Roma – Firenze – Venezia – Napoli"
+              },
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                  [
+                    12.4922,
+                    41.8902
+                  ],
+                  [
+                    11.256,
+                    43.7731
+                  ],
+                  [
+                    12.3358,
+                    45.438
+                  ],
+                  [
+                    14.426,
+                    40.8218
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

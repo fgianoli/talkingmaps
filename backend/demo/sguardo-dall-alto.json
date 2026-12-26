@@ -1,6 +1,7 @@
 {
   "talkingmaps_version": "2.0",
   "demo_slug": "demo-sguardo-dall-alto",
+  "demo_version": 2,
   "story": {
     "title": "Sguardo dall'alto: le Alpi in 3D",
     "description": "Quattro cime viste sul globo tridimensionale di CesiumJS, con terreno e camera inclinata. Mostra il layout globe-3d.",
@@ -29,14 +30,14 @@
     {
       "layout": "globe-3d",
       "title": "Cervino",
-      "narrative": "<h2>Cervino</h2><p>4478 metri, sul confine fra Valtournenche e Zermatt. La piramide che tutti riconoscono è il risultato dell'erosione glaciale su quattro versanti insieme.</p><p>La camera è inclinata di 60 gradi: su una mappa 2D questa slide mostrerebbe un cerchio di curve di livello.</p>",
+      "narrative": "<h2>Cervino</h2><p>4478 metri, sul confine fra Valtournenche e Zermatt. La piramide che tutti riconoscono è il risultato dell'erosione glaciale su quattro versanti insieme.</p><p>La camera è inclinata di oltre 60 gradi: su una mappa 2D questa slide mostrerebbe un cerchio di curve di livello.</p>",
       "position": 1,
       "map_center": {
         "lng": 7.6586,
         "lat": 45.9766
       },
-      "map_zoom": 13,
-      "map_pitch": 60,
+      "map_zoom": 11.9,
+      "map_pitch": 62,
       "map_bearing": 200,
       "style_overrides": {
         "transition": "fade"
@@ -51,8 +52,8 @@
         "lng": 6.8652,
         "lat": 45.8326
       },
-      "map_zoom": 12.5,
-      "map_pitch": 65,
+      "map_zoom": 11.6,
+      "map_pitch": 64,
       "map_bearing": 120,
       "style_overrides": {
         "transition": "fade"
@@ -67,8 +68,8 @@
         "lng": 7.2668,
         "lat": 45.5175
       },
-      "map_zoom": 12.5,
-      "map_pitch": 55,
+      "map_zoom": 11.8,
+      "map_pitch": 60,
       "map_bearing": 300,
       "style_overrides": {
         "transition": "fade"
@@ -77,14 +78,14 @@
     {
       "layout": "globe-3d",
       "title": "Marmolada",
-      "narrative": "<h2>Marmolada</h2><p>3343 metri, la cima più alta delle Dolomiti. Il ghiacciaio sul versante nord è il più esteso del gruppo e si sta ritirando rapidamente.</p><p>Qui la roccia stratificata rende evidente cosa aggiunga la terza dimensione: la struttura si legge nella forma.</p>",
+      "narrative": "<h2>Marmolada</h2><p>3343 metri, la cima più alta delle Dolomiti. Il ghiacciaio sul versante nord è il più esteso del gruppo e si sta ritirando rapidamente.</p><p>Terreno e immagini arrivano da servizi aperti: il globo funziona senza chiavi né account.</p>",
       "position": 4,
       "map_center": {
         "lng": 11.8517,
         "lat": 46.434
       },
-      "map_zoom": 13,
-      "map_pitch": 70,
+      "map_zoom": 12,
+      "map_pitch": 62,
       "map_bearing": 20,
       "style_overrides": {
         "transition": "fade"

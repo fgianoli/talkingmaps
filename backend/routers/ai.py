@@ -320,10 +320,16 @@ async def _call_anthropic(api_key: str, model: str, system_prompt: str, user_pro
 
 
 async def _call_google(api_key: str, model: str, system_prompt: str, user_prompt: str) -> str:
+    import re as _re
+    if not _re.fullmatch(r"[A-Za-z0-9._-]{1,80}", model or ""):
+        # The model name is part of the URL path
+        raise HTTPException(400, "Modello non valido")
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
-            headers={"Content-Type": "application/json"},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            # In a header, not in the URL: httpx prints the URL in its errors,
+            # and those are logged
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             json={
                 "system_instruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"parts": [{"text": user_prompt}]}],
@@ -340,8 +346,10 @@ async def _call_google_image(api_key: str, prompt: str, size: str) -> dict:
     """Generate image using Gemini 2.0 Flash native image generation."""
     async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key={api_key}",
-            headers={"Content-Type": "application/json"},
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent",
+            # In a header, not in the URL: httpx prints the URL in its errors,
+            # and those are logged
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             json={
                 "contents": [{"parts": [{"text": f"Generate an image: {prompt}"}]}],
                 "generationConfig": {

@@ -127,10 +127,21 @@ const TmMap = {
             LAYERS: config.layers || '', STYLES: '',
             FORMAT: 'image/png', TRANSPARENT: 'true',
             VERSION: '1.1.1', WIDTH: '256', HEIGHT: '256',
-            SRS: 'EPSG:3857', BBOX: '{bbox-epsg-3857}',
+            SRS: 'EPSG:3857',
         });
-        // Use proxy for CORS
-        return `/api/wms-proxy/tile?url=${encodeURIComponent(baseUrl + '?' + params.toString())}`;
+        // Use proxy for CORS. The bounding box is added after encoding and left
+        // as it is: MapLibre fills in {bbox-epsg-3857} by plain text replacement,
+        // and percent-encoded (twice, as it used to be) it no longer found it —
+        // every WMS tile was requested with the literal placeholder for a BBOX.
+        const base = String(baseUrl || '');
+        const joiner = base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?';
+        const target = base + joiner + params.toString() + '&BBOX=';
+        return this._apiUrl(`/api/wms-proxy/tile?url=${encodeURIComponent(target)}`) + '{bbox-epsg-3857}';
+    },
+
+    /** An API route, sent to the exporting installation inside a static package. */
+    _apiUrl(path) {
+        return (typeof App !== 'undefined' && App.apiUrl) ? App.apiUrl(path) : path;
     },
 
     /** Identify a basemap so repeated requests for the same one can be skipped. */
@@ -178,15 +189,23 @@ const TmMap = {
         // settling, and a one-shot listener that finds isStyleLoaded() still false
         // would re-arm for an event that may never come again — leaving the callback
         // stranded. That is what kept the first slide from ever activating.
+        //
+        // "idle" is listened to as well, and it is the one that cannot be missed.
+        // Two callers usually wait at once — the story's layers and its first slide.
+        // The first to run adds sources, which puts the style back to "not loaded"
+        // before the second has had its turn in the same event; "styledata" does
+        // not fire again when those sources finish, and "load" has often gone by.
+        // The second callback then waited for ever: every story with a layer opened
+        // on an empty cover. "idle" fires each time the map settles.
         const map = this._map;
+        const events = ['styledata', 'sourcedata', 'load', 'idle'];
         const attempt = () => {
+            if (map !== this._map) { events.forEach(ev => map.off(ev, attempt)); return; }
             if (!map.isStyleLoaded()) return;
-            map.off('styledata', attempt);
-            map.off('load', attempt);
+            events.forEach(ev => map.off(ev, attempt));
             callback();
         };
-        map.on('styledata', attempt);
-        map.on('load', attempt);
+        events.forEach(ev => map.on(ev, attempt));
     },
 
     addLayer(layerConfig) {
@@ -236,7 +255,7 @@ const TmMap = {
             });
         } else if (layer_type === 'wfs') {
             // WFS: fetch features via proxy, use as GeoJSON
-            const proxyUrl = `/api/wfs-proxy/features?url=${encodeURIComponent(source_config.url)}&type_name=${encodeURIComponent(source_config.typeName || '')}&max_features=${source_config.maxFeatures || 1000}`;
+            const proxyUrl = this._apiUrl(`/api/wfs-proxy/features?url=${encodeURIComponent(source_config.url)}&type_name=${encodeURIComponent(source_config.typeName || '')}&max_features=${source_config.maxFeatures || 1000}`);
             this._map.addSource(sourceId, {
                 type: 'geojson',
                 data: proxyUrl,
@@ -304,6 +323,11 @@ const TmMap = {
         if (layer_type === 'vector-tiles' && sourceLayer) {
             layerDef['source-layer'] = sourceLayer;
         }
+        // A filter the author set on this layer for this story travels with its
+        // style. Nothing applied it on load: it showed in the editor until the
+        // page was reloaded and never reached the reader at all.
+        const styleFilter = Array.isArray(style_config?.filter) ? style_config.filter : null;
+        if (styleFilter) layerDef.filter = styleFilter;
 
         this._map.addLayer(layerDef);
 
@@ -338,7 +362,8 @@ const TmMap = {
                     paint: { 'text-color': '#333333' },
                 });
                 // Make the original layer only show unclustered points
-                this._map.setFilter(layerId, ['!', ['has', 'point_count']]);
+                const unclustered = ['!', ['has', 'point_count']];
+                this._map.setFilter(layerId, styleFilter ? ['all', unclustered, styleFilter] : unclustered);
             }
         } catch {}
 
@@ -352,6 +377,7 @@ const TmMap = {
                     'line-color': paint['fill-outline-color'] || '#333',
                     'line-width': 1,
                 },
+                ...(styleFilter ? { filter: styleFilter } : {}),
                 ...(layer_type === 'vector-tiles' && sourceLayer ? { 'source-layer': sourceLayer } : {}),
             });
         }
@@ -473,10 +499,17 @@ const TmMap = {
     _parseIcon(iconStr) {
         if (!iconStr) return { icon: 'geo-alt-fill', size: 'medium', shape: 'circle' };
         const parts = iconStr.split('|');
+        // Tolerant of the spellings found in stories written by hand or by an
+        // older seed: a "bi-" prefix on the icon (it is added again when the
+        // marker is drawn, giving a class that matches nothing), and short size
+        // or shape names. Those markers came out as blank squares.
+        const sizes = { sm: 'small', md: 'medium', lg: 'large' };
+        const shapes = { pin: 'circle', round: 'circle' };
+        const icon = (parts[0] || 'geo-alt-fill').replace(/^bi-/, '');
         return {
-            icon: parts[0] || 'geo-alt-fill',
-            size: parts[1] || 'medium',
-            shape: parts[2] || 'circle',
+            icon: icon === 'marker' ? 'geo-alt-fill' : icon,
+            size: sizes[parts[1]] || parts[1] || 'medium',
+            shape: shapes[parts[2]] || parts[2] || 'circle',
         };
     },
 
@@ -488,7 +521,7 @@ const TmMap = {
             const size = this._markerSizes[m.size || parsed.size] || this._markerSizes.medium;
             const color = m.color || '#e74c3c';
             const shape = m.shape || parsed.shape;
-            const icon = (m.icon && !m.icon.includes('|')) ? m.icon : parsed.icon;
+            const icon = parsed.icon;
 
             const el = document.createElement('div');
             el.className = 'tm-marker';
@@ -503,7 +536,9 @@ const TmMap = {
                 box-shadow:0 2px 8px rgba(0,0,0,0.4);cursor:pointer;
                 display:flex;align-items:center;justify-content:center;${rotation}
             `;
-            el.innerHTML = `<i class="bi bi-${icon}" style="color:white;font-size:${Math.round(size * 0.45)}px;${iconRotation}"></i>`;
+            // The icon name comes from the story and lands in a class attribute
+            const iconName = String(icon || '').replace(/[^a-z0-9-]/gi, '') || 'geo-alt-fill';
+            el.innerHTML = `<i class="bi bi-${iconName}" style="color:white;font-size:${Math.round(size * 0.45)}px;${iconRotation}"></i>`;
 
             // Click to edit in editor mode
             if (onClickCb) {
@@ -516,9 +551,12 @@ const TmMap = {
 
             if (!onClickCb && (m.title || m.popup_content)) {
                 const popup = new maplibregl.Popup({ offset: Math.round(size / 2), maxWidth: '340px' })
+                    // setHTML() does not sanitise. The title is plain text and the
+                    // content is the author's rich text, so each gets its own
+                    // treatment before going in.
                     .setHTML(`
-                        ${m.title ? `<strong style="font-size:15px">${m.title}</strong>` : ''}
-                        ${m.popup_content ? `<div class="marker-popup-content">${m.popup_content}</div>` : ''}
+                        ${m.title ? `<strong style="font-size:15px">${App.escHtml(m.title)}</strong>` : ''}
+                        ${m.popup_content ? `<div class="marker-popup-content">${App.sanitize(m.popup_content)}</div>` : ''}
                     `);
                 marker.setPopup(popup);
             }

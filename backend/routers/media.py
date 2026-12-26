@@ -3,10 +3,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from core.database import get_db
+from core.database import get_db, get_system_db
 from core.security import get_current_user, require_editor
 from core.config import settings
-from core.safe_files import safe_extension
+from core.quota import check_quota, add_usage, remove_upload
 
 router = APIRouter()
 
@@ -27,6 +27,46 @@ _EXT_BY_TYPE = {
     "audio/mpeg": ".mp3", "audio/ogg": ".ogg", "audio/wav": ".wav",
     "application/pdf": ".pdf",
 }
+
+
+def _check_content(content_type: str, content: bytes) -> None:
+    """Refuse a file that is not what its declared type says.
+
+    The type comes from the browser and costs nothing to fake. Images are opened,
+    the others are recognised by the bytes every file of that format starts with.
+    """
+    bad = HTTPException(status_code=400, detail="Il contenuto del file non corrisponde al tipo dichiarato")
+    head = content[:64]
+    if content_type == "image/svg+xml":
+        sample = content[:4096].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+        if not (sample.startswith(b"<?xml") or sample.startswith(b"<svg") or sample.startswith(b"<!--") or sample.startswith(b"<!doctype svg")) or b"<svg" not in content[:65536].lower():
+            raise bad
+    elif content_type.startswith("image/"):
+        try:
+            from PIL import Image
+            from io import BytesIO
+            with Image.open(BytesIO(content)) as img:
+                img.verify()
+        except Exception:
+            raise bad
+    elif content_type == "application/pdf":
+        if not head.startswith(b"%PDF-"):
+            raise bad
+    elif content_type == "video/mp4":
+        if head[4:8] != b"ftyp":
+            raise bad
+    elif content_type == "video/webm":
+        if not head.startswith(b"\x1a\x45\xdf\xa3"):
+            raise bad
+    elif content_type == "audio/ogg":
+        if not head.startswith(b"OggS"):
+            raise bad
+    elif content_type == "audio/wav":
+        if not (head.startswith(b"RIFF") and head[8:12] == b"WAVE"):
+            raise bad
+    elif content_type == "audio/mpeg":
+        if not (head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)):
+            raise bad
 
 
 @router.get("/")
@@ -59,17 +99,26 @@ async def upload_media(
     story_id: int | None = Form(None),
     user: dict = Depends(require_editor),
     db: AsyncSession = Depends(get_db),
+    system_db: AsyncSession = Depends(get_system_db),
 ):
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=400, detail=f"Tipo file non supportato: {file.content_type}")
+    if story_id is not None:
+        # Attaching a file to a story is a write on that story
+        from core.authz import require_story_access
+        await require_story_access(db, story_id, user, require_role="editor")
 
     content = await file.read()
     if len(content) > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File troppo grande (max {settings.MAX_UPLOAD_SIZE_MB}MB)")
 
-    # Taken from the user's filename, so it must be sanitised: it becomes part of
-    # the served URL and is rendered into src="..." attributes in the frontend.
-    ext = safe_extension(file.filename) or _EXT_BY_TYPE.get(file.content_type, "")
+    _check_content(file.content_type, content)
+    await check_quota(system_db, user["id"], len(content))
+
+    # The extension decides how the file is served, so it follows the type that
+    # was just checked and never the name the browser sent: "page.html" declared
+    # as image/png used to be stored as .html and served as a page of this site.
+    ext = _EXT_BY_TYPE[file.content_type]
     filename = f"{uuid.uuid4().hex}{ext}"
 
     # Determine subdirectory based on type
@@ -123,6 +172,7 @@ async def upload_media(
     })
     media_id = result.fetchone()[0]
     await db.commit()
+    await add_usage(system_db, user["id"], len(content))
 
     return {
         "id": media_id,
@@ -137,28 +187,27 @@ async def upload_media(
 
 
 @router.delete("/{media_id}")
-async def delete_media(media_id: int, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
+async def delete_media(
+    media_id: int,
+    user: dict = Depends(require_editor),
+    db: AsyncSession = Depends(get_db),
+    system_db: AsyncSession = Depends(get_system_db),
+):
     # Ownership check: only owner or admin
     if user["role"] != "admin":
-        result = await db.execute(text("SELECT file_path, thumbnail_path FROM media WHERE id = :id AND owner_id = :uid"), {"id": media_id, "uid": user["id"]})
+        result = await db.execute(text("SELECT file_path, thumbnail_path, owner_id, file_size FROM media WHERE id = :id AND owner_id = :uid"), {"id": media_id, "uid": user["id"]})
     else:
-        result = await db.execute(text("SELECT file_path, thumbnail_path FROM media WHERE id = :id"), {"id": media_id})
+        result = await db.execute(text("SELECT file_path, thumbnail_path, owner_id, file_size FROM media WHERE id = :id"), {"id": media_id})
     row = result.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Media non trovato o non autorizzato")
 
-    # Delete files from disk (with path traversal protection)
-    upload_root = os.path.normpath(settings.UPLOAD_DIR)
-    for path in [row[0], row[1]]:
-        if path:
-            # Strip the /uploads/ prefix safely
-            relative = path.replace("/uploads/", "", 1) if path.startswith("/uploads/") else path.lstrip("/")
-            full = os.path.normpath(os.path.join(upload_root, relative))
-            if not full.startswith(upload_root):
-                continue  # path traversal attempt — skip
-            if os.path.exists(full):
-                os.remove(full)
+    # Delete files from disk (remove_upload refuses anything outside the upload folder)
+    remove_upload(row[0])
+    remove_upload(row[1])
 
     await db.execute(text("DELETE FROM media WHERE id = :id"), {"id": media_id})
     await db.commit()
+    # Give back what the upload was charged, to whoever was charged for it
+    await add_usage(system_db, row[2], -int(row[3] or 0))
     return {"detail": "Media eliminato"}

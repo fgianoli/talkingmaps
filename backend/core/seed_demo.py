@@ -15,6 +15,14 @@ it and an administrator who deleted or reworked a demo keeps their decision.
 Seeding is opt-in via ``SEED_DEMO_STORIES`` because an organisation deploying
 TalkingMaps for its own work does not necessarily want sample content in the
 dashboard.
+
+Leaving existing demos alone has a cost: an installation seeded once never sees a
+demo that was improved afterwards. ``SEED_DEMO_STORIES=refresh`` is the way to ask
+for that. Each seed file carries a ``demo_version``; in refresh mode a demo whose
+stored version is older than the file's is deleted and created again. Demos that
+are already current are not touched, so the setting can stay on across restarts
+without churning ids — but it does overwrite local edits to an outdated demo,
+which is why it is a separate, explicit choice.
 """
 
 import json
@@ -57,15 +65,45 @@ def _resolve_layer_refs(value, key_to_id: dict):
     return value
 
 
-async def _seed_one(conn, data: dict, author_id: int) -> str | None:
-    """Insert one demo story. Returns its slug, or None if it was already there."""
+def _stored_version(settings) -> int:
+    if isinstance(settings, str):
+        try:
+            settings = json.loads(settings)
+        except ValueError:
+            settings = {}
+    try:
+        return int((settings or {}).get("demo_version", 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> str | None:
+    """Insert one demo story. Returns its slug, or None if it was left as it is."""
     slug = data.get("demo_slug")
     if not slug:
         return None
+    version = int(data.get("demo_version", 1))
 
-    existing = await conn.execute(text("SELECT id FROM stories WHERE slug = :s"), {"s": slug})
-    if existing.fetchone():
-        return None
+    existing = await conn.execute(text("SELECT id, settings FROM stories WHERE slug = :s"), {"s": slug})
+    row = existing.fetchone()
+    if row:
+        if not refresh or _stored_version(row[1]) >= version:
+            return None
+        # Replace an outdated demo. Its layers were created for it and belong to
+        # nothing else, so they go too — unless some other story has picked one up.
+        old_layers = await conn.execute(
+            text("SELECT layer_id FROM story_layers WHERE story_id = :sid"), {"sid": row[0]}
+        )
+        layer_ids = [r[0] for r in old_layers.fetchall()]
+        await conn.execute(text("DELETE FROM stories WHERE id = :id"), {"id": row[0]})
+        for layer_id in layer_ids:
+            await conn.execute(
+                text(
+                    """DELETE FROM layers WHERE id = :id
+                       AND NOT EXISTS (SELECT 1 FROM story_layers WHERE layer_id = :id)"""
+                ),
+                {"id": layer_id},
+            )
 
     # Layers first: the slides refer to them by the ids assigned here
     key_to_id: dict[str, int] = {}
@@ -103,7 +141,7 @@ async def _seed_one(conn, data: dict, author_id: int) -> str | None:
             "cover": story.get("cover_image"),
             "author": author_id,
             "theme": json.dumps(story.get("theme", {})),
-            "settings": json.dumps(story.get("settings", {})),
+            "settings": json.dumps({**story.get("settings", {}), "demo_version": version}),
         },
     )
     story_id = res.fetchone()[0]
@@ -165,7 +203,7 @@ async def _seed_one(conn, data: dict, author_id: int) -> str | None:
                     "lat": marker["lat"],
                     "title": marker.get("title", ""),
                     "popup": marker.get("popup_content", ""),
-                    "icon": marker.get("icon", "bi-geo-alt-fill|md|pin"),
+                    "icon": marker.get("icon", "geo-alt-fill|medium|circle"),
                     "color": marker.get("color", "#4f6df5"),
                 },
             )
@@ -213,8 +251,11 @@ async def _seed_one(conn, data: dict, author_id: int) -> str | None:
     return slug
 
 
-async def seed_demo_stories(engine, author_id: int) -> dict:
-    """Create any demo story whose slug is not in the database yet."""
+async def seed_demo_stories(engine, author_id: int, refresh: bool = False) -> dict:
+    """Create any demo story whose slug is not in the database yet.
+
+    With ``refresh``, also replace the ones whose seed file has a newer version.
+    """
     created: list[str] = []
     skipped: list[str] = []
     failed: list[tuple[str, str]] = []
@@ -230,7 +271,7 @@ async def seed_demo_stories(engine, author_id: int) -> dict:
 
         try:
             async with engine.begin() as conn:
-                slug = await _seed_one(conn, data, author_id)
+                slug = await _seed_one(conn, data, author_id, refresh=refresh)
             if slug:
                 created.append(slug)
                 logger.info("Demo story created: %s", slug)
