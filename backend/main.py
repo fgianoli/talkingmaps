@@ -74,7 +74,8 @@ async def lifespan(app: FastAPI):
     seed_mode = app_settings.seed_demo_mode
     if seed_mode != "off" and admin_id is not None:
         try:
-            seeded = await seed_demo_stories(engine, admin_id, refresh=(seed_mode == "refresh"))
+            seeded = await seed_demo_stories(engine, admin_id, refresh=(seed_mode == "refresh"),
+                                              system_engine=engine_system)
             if seeded["created"]:
                 print(f"[INIT] Demo stories created or refreshed: {', '.join(seeded['created'])}")
             for filename, err in seeded["failed"]:

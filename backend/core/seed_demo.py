@@ -65,6 +65,37 @@ def _resolve_layer_refs(value, key_to_id: dict):
     return value
 
 
+async def _basemap_ids(system_engine) -> dict:
+    """Basemap ids by name. A seed names the basemap it wants ("Satellite (ESRI)"):
+    like layer ids, basemap ids belong to the installation, not to the file.
+    Basemaps live in the system database, the stories in the data one."""
+    if system_engine is None:
+        return {}
+    try:
+        async with system_engine.connect() as conn:
+            rows = await conn.execute(text("SELECT name, id FROM basemaps"))
+            return {name: basemap_id for name, basemap_id in rows.fetchall()}
+    except Exception:  # noqa: BLE001 - a missing basemap only means the default one
+        return {}
+
+
+def _resolve_basemaps(slide: dict, basemaps: dict) -> tuple[int | None, dict]:
+    """The slide's own basemap id and its style_overrides with the comparison
+    basemap resolved. A name the installation does not have is dropped, so the
+    slide falls back to the default basemap instead of failing."""
+    basemap_id = basemaps.get(slide.get("basemap")) if slide.get("basemap") else None
+    overrides = dict(slide.get("style_overrides") or {})
+    compare = overrides.get("compare")
+    if isinstance(compare, dict) and "basemap" in compare:
+        compare = dict(compare)
+        other = basemaps.get(compare.pop("basemap"))
+        if other is not None:
+            overrides["compare"] = {**compare, "basemap_id": other}
+        else:
+            overrides.pop("compare")
+    return basemap_id, overrides
+
+
 def _stored_version(settings) -> int:
     if isinstance(settings, str):
         try:
@@ -77,7 +108,8 @@ def _stored_version(settings) -> int:
         return 1
 
 
-async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> str | None:
+async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False,
+                    basemaps: dict | None = None) -> str | None:
     """Insert one demo story. Returns its slug, or None if it was left as it is."""
     slug = data.get("demo_slug")
     if not slug:
@@ -127,6 +159,14 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> 
         key_to_id[layer["key"]] = res.fetchone()[0]
 
     story = data.get("story", {})
+    story_settings = {**story.get("settings", {}), "demo_version": version}
+    # A demo of the password protection has to be protected. The password is
+    # written in the seed file and in the story's own description: it guards
+    # nothing, it shows the prompt.
+    if story.get("password"):
+        from core.security import hash_password
+        story_settings["password_hash"] = hash_password(str(story["password"]))
+    basemaps = basemaps or {}
     res = await conn.execute(
         text(
             """INSERT INTO stories (slug, title, description, cover_image, author_id, status, visibility, theme, settings)
@@ -141,7 +181,7 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> 
             "cover": story.get("cover_image"),
             "author": author_id,
             "theme": json.dumps(story.get("theme", {})),
-            "settings": json.dumps({**story.get("settings", {}), "demo_version": version}),
+            "settings": json.dumps(story_settings),
         },
     )
     story_id = res.fetchone()[0]
@@ -162,14 +202,15 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> 
 
     for index, slide in enumerate(data.get("slides", [])):
         markers = slide.get("markers", [])
+        basemap_id, overrides = _resolve_basemaps(slide, basemaps)
         res = await conn.execute(
             text(
                 """INSERT INTO slides (story_id, title, narrative, position, layout, map_center, map_zoom,
                                        map_bearing, map_pitch, map_animation, layer_visibility, map_config,
-                                       style_overrides)
+                                       style_overrides, basemap_id, background_media, background_opacity)
                    VALUES (:sid, :title, :narr, :pos, :layout, CAST(:center AS jsonb), :zoom,
                            :bearing, :pitch, :anim, CAST(:lv AS jsonb), CAST(:mc AS jsonb),
-                           CAST(:style AS jsonb))
+                           CAST(:style AS jsonb), :basemap, :bg, :bg_opacity)
                    RETURNING id"""
             ),
             {
@@ -185,7 +226,10 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> 
                 "anim": slide.get("map_animation", "flyTo"),
                 "lv": json.dumps(_resolve_layer_refs(slide.get("layer_visibility", {}), key_to_id)),
                 "mc": json.dumps(_resolve_layer_refs(slide.get("map_config", {}), key_to_id)),
-                "style": json.dumps(slide.get("style_overrides", {})),
+                "style": json.dumps(overrides),
+                "basemap": basemap_id,
+                "bg": slide.get("background_media"),
+                "bg_opacity": slide.get("background_opacity"),
             },
         )
         slide_id = res.fetchone()[0]
@@ -251,7 +295,7 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False) -> 
     return slug
 
 
-async def seed_demo_stories(engine, author_id: int, refresh: bool = False) -> dict:
+async def seed_demo_stories(engine, author_id: int, refresh: bool = False, system_engine=None) -> dict:
     """Create any demo story whose slug is not in the database yet.
 
     With ``refresh``, also replace the ones whose seed file has a newer version.
@@ -259,6 +303,7 @@ async def seed_demo_stories(engine, author_id: int, refresh: bool = False) -> di
     created: list[str] = []
     skipped: list[str] = []
     failed: list[tuple[str, str]] = []
+    basemaps = await _basemap_ids(system_engine)
 
     for filename in _demo_files():
         path = os.path.join(DEMO_DIR, filename)
@@ -271,7 +316,7 @@ async def seed_demo_stories(engine, author_id: int, refresh: bool = False) -> di
 
         try:
             async with engine.begin() as conn:
-                slug = await _seed_one(conn, data, author_id, refresh=refresh)
+                slug = await _seed_one(conn, data, author_id, refresh=refresh, basemaps=basemaps)
             if slug:
                 created.append(slug)
                 logger.info("Demo story created: %s", slug)

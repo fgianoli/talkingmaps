@@ -1,0 +1,245 @@
+{
+ "talkingmaps_version": "2.0",
+ "demo_slug": "demo-terra-di-notte",
+ "demo_version": 1,
+ "story": {
+  "title": "La Terra di notte: dove vivono le persone",
+  "description": "Le luci notturne del 2016 riprese dal satellite Suomi NPP della NASA, servite come tasselli dal servizio GIBS. Mostra i layer raster da servizi esterni, la loro opacità per slide e il confronto a scorrimento fra due mappe.",
+  "cover_image": "/img/demo/cover-terra-notte.svg",
+  "settings": {
+   "theme": "dark",
+   "navigation_mode": "guided"
+  }
+ },
+ "layers": [
+  {
+   "key": "giorno",
+   "name": "La Terra di giorno (NASA Blue Marble)",
+   "layer_type": "xyz",
+   "public": true,
+   "description": "Blue Marble Next Generation, agosto 2004: composito senza nuvole da dati MODIS. NASA Earth Observatory, via NASA GIBS.",
+   "source_config": {
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/2004-08-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    "tileSize": 256,
+    "maxzoom": 8,
+    "attribution": "NASA Earth Observatory / NASA GIBS"
+   },
+   "style_config": {}
+  },
+  {
+   "key": "notte",
+   "name": "Luci notturne 2016 (NASA Black Marble)",
+   "layer_type": "xyz",
+   "public": true,
+   "description": "Composito delle luci notturne 2016, sensore VIIRS sul satellite Suomi NPP. NASA Earth Observatory, via NASA GIBS.",
+   "source_config": {
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+    "tileSize": 256,
+    "maxzoom": 8,
+    "attribution": "NASA Earth Observatory / NASA GIBS"
+   },
+   "style_config": {}
+  }
+ ],
+ "slides": [
+  {
+   "layout": "cover",
+   "title": "La Terra di notte",
+   "narrative": "<h2>La Terra di notte</h2><p>Di giorno un satellite vede montagne, deserti e foreste. Di notte vede una cosa sola: dove abitano le persone.</p><p><em>Le immagini sono vere: il composito delle luci notturne 2016 della NASA, caricato come layer da un servizio esterno, senza copiare nessun file.</em></p>",
+   "map_center": {
+    "lng": 12,
+    "lat": 45
+   },
+   "map_zoom": 2.6,
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "notte": {
+     "visible": true,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "side-left",
+   "title": "L'Europa accesa",
+   "narrative": "<h2>L'Europa accesa</h2><p>Le coste, le pianure e le grandi valli si leggono senza bisogno di confini. Le Alpi sono un arco buio fra la pianura padana e l'altopiano svizzero e bavarese.</p><p>Il layer è un servizio di tasselli della NASA: l'autore ne incolla l'indirizzo nell'editor e la mappa lo carica mentre il lettore si muove.</p>",
+   "map_center": {
+    "lng": 9,
+    "lat": 47.5
+   },
+   "map_zoom": 4.2,
+   "map_animation": "flyTo",
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "notte": {
+     "visible": true,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "style_overrides": {
+    "transition": "stagger"
+   }
+  },
+  {
+   "layout": "side-right",
+   "title": "Un fiume di luce",
+   "narrative": "<h2>Un fiume di luce</h2><p>In Egitto la luce segue il Nilo. Il delta è un triangolo acceso, la valle una linea sottile che risale verso sud, e ai lati c'è il deserto.</p><p>È la stessa cosa che direbbe una carta della popolazione, ma qui nessuno ha disegnato niente: è una fotografia.</p>",
+   "map_center": {
+    "lng": 31.2,
+    "lat": 27.5
+   },
+   "map_zoom": 5.3,
+   "map_animation": "cinematic",
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "notte": {
+     "visible": true,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "markers": [
+    {
+     "lng": 31.2357,
+     "lat": 30.0444,
+     "title": "Il Cairo",
+     "popup_content": "<p>Il vertice del delta.</p>",
+     "icon": "geo-alt-fill|medium|circle",
+     "color": "#f4b400"
+    }
+   ],
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "side-left",
+   "title": "Un confine visibile dallo spazio",
+   "narrative": "<h2>Un confine visibile dallo spazio</h2><p>La penisola coreana di notte. A sud la luce è continua, a nord resta quasi soltanto il punto di Pyongyang.</p><p>Il confine fra le due Coree non è tracciato nell'immagine, eppure si vede.</p>",
+   "map_center": {
+    "lng": 127.3,
+    "lat": 38.2
+   },
+   "map_zoom": 5.6,
+   "map_animation": "cinematic",
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "notte": {
+     "visible": true,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "markers": [
+    {
+     "lng": 125.7625,
+     "lat": 39.0392,
+     "title": "Pyongyang",
+     "popup_content": "",
+     "icon": "geo-alt-fill|small|circle",
+     "color": "#f4b400"
+    },
+    {
+     "lng": 126.978,
+     "lat": 37.5665,
+     "title": "Seul",
+     "popup_content": "",
+     "icon": "geo-alt-fill|small|circle",
+     "color": "#4fc3f7"
+    }
+   ],
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "side-right",
+   "title": "La stessa vista, di giorno",
+   "narrative": "<h2>La stessa vista, di giorno</h2><p>Stesso punto, altro layer: il composito diurno Blue Marble. La storia ha due layer raster e ogni slide decide quale accendere e con quale <strong>opacità</strong>.</p><p>Qui le luci notturne restano sopra al 45%, così le città si leggono sul rilievo.</p>",
+   "map_center": {
+    "lng": 127.3,
+    "lat": 38.2
+   },
+   "map_zoom": 5.6,
+   "map_animation": "easeTo",
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "giorno": {
+     "visible": true,
+     "opacity": 1
+    },
+    "notte": {
+     "visible": true,
+     "opacity": 0.45
+    }
+   },
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "full-map",
+   "title": "Confronta tu",
+   "narrative": "",
+   "map_center": {
+    "lng": 10.8,
+    "lat": 45.1
+   },
+   "map_zoom": 6.1,
+   "map_animation": "flyTo",
+   "basemap": "Dark Gray (ESRI)",
+   "layer_visibility": {
+    "notte": {
+     "visible": true,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "style_overrides": {
+    "transition": "fade",
+    "compare": {
+     "enabled": true,
+     "basemap": "Satellite (ESRI)"
+    }
+   }
+  },
+  {
+   "layout": "text-only",
+   "title": "Come è fatta",
+   "narrative": "<h2>Come è fatta</h2><p>Nessun dato è stato caricato sul server. I due layer sono indirizzi di tasselli aggiunti da <strong>Gestisci layer</strong>, e funzionano allo stesso modo i servizi WMS e WMTS di un ente o di un geoportale.</p><p>La slide precedente usa il <strong>confronto a scorrimento</strong>: due mappe sovrapposte e una maniglia da trascinare.</p><p><em>Immagini: NASA Earth Observatory, Black Marble 2016 (Suomi NPP VIIRS) e Blue Marble Next Generation (MODIS), distribuite da NASA GIBS. Le immagini NASA sono di pubblico dominio.</em></p>",
+   "layer_visibility": {
+    "notte": {
+     "visible": false,
+     "opacity": 1
+    },
+    "giorno": {
+     "visible": false,
+     "opacity": 1
+    }
+   },
+   "style_overrides": {
+    "transition": "fade"
+   }
+  }
+ ]
+}

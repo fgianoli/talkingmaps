@@ -1,0 +1,96 @@
+{
+ "talkingmaps_version": "2.0",
+ "demo_slug": "demo-pubblicare-e-condividere",
+ "demo_version": 1,
+ "story": {
+  "title": "Pubblicare e condividere (protetta da password)",
+  "description": "Questa storia chiede una password: è «talkingmaps». Dentro spiega come si pubblica una storia: password, date programmate, codice per incorporarla, link per i social e pacchetto statico.",
+  "cover_image": "/img/demo/cover-pubblicare.svg",
+  "password": "talkingmaps",
+  "settings": {
+   "theme": "light",
+   "navigation_mode": "guided"
+  }
+ },
+ "layers": [],
+ "slides": [
+  {
+   "layout": "cover",
+   "title": "Sei dentro",
+   "narrative": "<h2>Sei dentro</h2><p>Hai appena visto la prima funzione: questa storia è pubblica, ma si apre solo con la password.</p><p><em>Le slide che seguono passano in rassegna i modi di far arrivare una storia ai lettori. Si trovano tutti nell'editor, sotto <strong>Pubblicazione e accesso</strong> e <strong>Condividi</strong>.</em></p>",
+   "map_center": {
+    "lng": 12.5,
+    "lat": 42.5
+   },
+   "map_zoom": 5,
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "text-only",
+   "title": "Password e date",
+   "narrative": "<h2>Password e date</h2><p>Una <strong>password</strong> serve quando la storia deve girare con un link ma non essere letta da chiunque: una bozza per un committente, un materiale per una classe. Chi l'ha scritta e i collaboratori entrano senza.</p><p>Con la <strong>pubblicazione programmata</strong> si fissano due date: quando la storia esce e, se serve, quando torna bozza. È utile per un comunicato sotto embargo o per una mostra che ha una data di chiusura.</p>",
+   "style_overrides": {
+    "transition": "stagger",
+    "card_style": "default",
+    "dashboard": [
+     {
+      "label": "Password sulla storia",
+      "value": "min 4",
+      "icon": "lock",
+      "color": "#4f6df5"
+     },
+     {
+      "label": "Pubblica il",
+      "value": "data e ora",
+      "icon": "calendar-check",
+      "color": "#0b8043"
+     },
+     {
+      "label": "Ritira il",
+      "value": "data e ora",
+      "icon": "calendar-x",
+      "color": "#c1440e"
+     }
+    ]
+   }
+  },
+  {
+   "layout": "side-left",
+   "title": "Dentro un altro sito",
+   "narrative": "<h2>Dentro un altro sito</h2><p>Il <strong>configuratore embed</strong> prepara il codice da incollare nella pagina di un altro sito. Si scelgono altezza, slide di partenza, avanzamento automatico e quali comandi mostrare.</p><p>Si può anche elencare i <strong>siti autorizzati</strong>: fuori da quelli, la storia non si lascia incorporare.</p><p><em>Questa stessa slide potrebbe essere la prima di un embed: basta indicarla come slide iniziale.</em></p>",
+   "map_center": {
+    "lng": 9.19,
+    "lat": 45.4642
+   },
+   "map_zoom": 11,
+   "map_animation": "flyTo",
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "side-right",
+   "title": "Un link che si presenta bene",
+   "narrative": "<h2>Un link che si presenta bene</h2><p>Incollato in una chat o su un social, il <strong>link per i social</strong> mostra titolo, descrizione e copertina della storia invece di un indirizzo anonimo.</p><p>Vale per le storie pubbliche o non in elenco. Una storia privata non rivela niente, nemmeno il titolo.</p>",
+   "map_center": {
+    "lng": 12.4964,
+    "lat": 41.9028
+   },
+   "map_zoom": 11,
+   "map_animation": "flyTo",
+   "style_overrides": {
+    "transition": "fade"
+   }
+  },
+  {
+   "layout": "text-only",
+   "title": "Senza server",
+   "narrative": "<h2>Senza server</h2><p>Il <strong>pacchetto statico</strong> è uno zip con la storia, i suoi dati e i file caricati. Si scompatta in una cartella di qualunque spazio web e funziona, senza installare TalkingMaps.</p><p>È una copia ferma al momento dell'esportazione: serve per archiviare un lavoro finito o per consegnarlo a chi ha solo un hosting semplice.</p><p><em>La password non protegge il pacchetto: i dati sono dentro lo zip. Una storia riservata va tenuta sul server.</em></p>",
+   "style_overrides": {
+    "transition": "fade"
+   }
+  }
+ ]
+}

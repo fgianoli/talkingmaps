@@ -96,10 +96,10 @@ INSERT INTO basemaps (name, type, url, config, position) VALUES
      '{"attribution": "&copy; OpenStreetMap contributors", "maxzoom": 19}', 0),
     ('Satellite (ESRI)', 'xyz', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
      '{"attribution": "&copy; Esri", "maxzoom": 18}', 1),
-    ('CartoDB Positron', 'xyz', 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-     '{"attribution": "&copy; CartoDB", "maxzoom": 20}', 2),
-    ('CartoDB Dark Matter', 'xyz', 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-     '{"attribution": "&copy; CartoDB", "maxzoom": 20}', 3)
+    ('Light Gray (ESRI)', 'xyz', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+     '{"attribution": "&copy; Esri, HERE, Garmin, OpenStreetMap contributors", "maxzoom": 16}', 2),
+    ('Dark Gray (ESRI)', 'xyz', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+     '{"attribution": "&copy; Esri, HERE, Garmin, OpenStreetMap contributors", "maxzoom": 16}', 3)
 ON CONFLICT DO NOTHING;
 
 -- Default presets

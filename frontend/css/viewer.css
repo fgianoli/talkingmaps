@@ -1136,6 +1136,26 @@
     border-radius: 8px;
     overflow: hidden;
     border: 1px solid rgba(0, 0, 0, 0.1);
+    background: #ffffff;
+    color: #1f2933;
+}
+
+/* The timeline is always drawn on white, whatever the theme of the story: a dark
+   theme used to hand its pale heading colour to text sitting on a white panel.
+   TimelineJS replaces the class of the element it is given with its own, so the
+   rules name .tl-timeline and not the container. */
+#story-viewer .tl-timeline {
+    background: #ffffff;
+    color: #1f2933;
+}
+#story-viewer .tl-timeline h2,
+#story-viewer .tl-timeline h3,
+#story-viewer .tl-timeline .tl-headline,
+#story-viewer .tl-timeline p {
+    color: #1f2933 !important;
+}
+#story-viewer .tl-timeline .tl-headline-date {
+    color: #64748b !important;
 }
 
 /* ── Express Map (inline mini-map) ── */

@@ -68,6 +68,7 @@ const TmMap = {
         if (!basemap) {
             return {
                 version: 8,
+                glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
                 sources: {
                     'osm': {
                         type: 'raster',
@@ -93,6 +94,7 @@ const TmMap = {
             const coords = config.coordinates || [[-40, 19], [40, 19], [40, -19], [-40, -19]];
             return {
                 version: 8,
+                glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
                 sources: {
                     'basemap': {
                         type: 'image',
@@ -106,6 +108,9 @@ const TmMap = {
 
         return {
             version: 8,
+            // Text on the map (cluster counts, labels, measurements) needs a font
+            // source. Without one MapLibre refuses every layer that writes text.
+            glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
             sources: {
                 'basemap': {
                     type: 'raster',
@@ -164,7 +169,9 @@ const TmMap = {
         this._currentBasemapKey = key;
         this._currentBasemap = basemap?.id ?? basemap?.name ?? key;
 
-        const style = noBackground ? { version: 8, sources: {}, layers: [] } : this._buildStyle(basemap);
+        const style = noBackground
+            ? { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: {}, layers: [] }
+            : this._buildStyle(basemap);
         // Preserve existing layers
         const currentLayers = this._map.getStyle().layers.filter(l => l.id !== 'basemap-tiles' && l.id !== 'osm-tiles');
         const currentSources = { ...this._map.getStyle().sources };
@@ -246,6 +253,10 @@ const TmMap = {
                 type: 'raster',
                 tiles: [source_config.url],
                 tileSize: source_config.tileSize || 256,
+                // Past the deepest level a service has, MapLibre enlarges its last
+                // tiles instead of asking for ones that do not exist
+                ...(Number(source_config.maxzoom) > 0 ? { maxzoom: Number(source_config.maxzoom) } : {}),
+                ...(source_config.attribution ? { attribution: String(source_config.attribution) } : {}),
             });
         } else if (layer_type === 'vector-tiles') {
             this._map.addSource(sourceId, {
@@ -361,11 +372,19 @@ const TmMap = {
                     },
                     paint: { 'text-color': '#333333' },
                 });
-                // Make the original layer only show unclustered points
+            }
+        } catch (err) {
+            console.warn('TmMap: cluster layers not added —', err?.message || err);
+        }
+        // The layer itself draws single points only. This used to sit after the
+        // count labels, so when those failed the clusters were drawn twice: once
+        // as clusters and once, underneath, with the style of a single point.
+        try {
+            if (this._map.getSource(sourceId)?._options?.cluster) {
                 const unclustered = ['!', ['has', 'point_count']];
                 this._map.setFilter(layerId, styleFilter ? ['all', unclustered, styleFilter] : unclustered);
             }
-        } catch {}
+        } catch { /* not a clustered source */ }
 
         // Add outline for polygons
         if (layerType === 'fill') {
@@ -412,9 +431,14 @@ const TmMap = {
         const val = visible ? 'visible' : 'none';
         try {
             this._map.setLayoutProperty(layerId, 'visibility', val);
-            if (this._map.getLayer(`${layerId}-outline`)) {
-                this._map.setLayoutProperty(`${layerId}-outline`, 'visibility', val);
-            }
+            // Everything drawn for this layer goes with it: the outline of a fill
+            // and the circles and counts of a clustered source, which stayed on
+            // the map of every slide that had switched the layer off
+            ['outline', 'clusters', 'cluster-count'].forEach(part => {
+                if (this._map.getLayer(`${layerId}-${part}`)) {
+                    this._map.setLayoutProperty(`${layerId}-${part}`, 'visibility', val);
+                }
+            });
         } catch { /* ok */ }
     },
 

@@ -103,7 +103,9 @@ const StoryExtras = {
         select.id = 'viewer-lang-switch';
         select.className = 'form-select form-select-sm';
         select.setAttribute('aria-label', 'Language');
-        select.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:30;width:auto;max-width:150px;opacity:.92';
+        // Top left, under the toolbar: the bottom right corner belongs to the
+        // slide arrows and the map credits, which covered it
+        select.style.cssText = 'position:absolute;left:12px;top:60px;z-index:30;width:auto;max-width:160px;opacity:.95;box-shadow:0 2px 8px rgba(0,0,0,.25)';
         for (const code of languages) {
             const option = document.createElement('option');
             option.value = code;

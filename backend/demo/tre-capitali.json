@@ -1,0 +1,189 @@
+{
+ "talkingmaps_version": "2.0",
+ "demo_slug": "demo-tre-capitali",
+ "demo_version": 1,
+ "story": {
+  "title": "Tre capitali in dieci anni",
+  "description": "Torino, Firenze, Roma: fra il 1861 e il 1871 il Regno d'Italia cambia capitale due volte. Una storia in tre lingue: mostra le traduzioni e il selettore di lingua nel viewer.",
+  "cover_image": "/img/demo/cover-tre-capitali.svg",
+  "settings": {
+   "theme": "light",
+   "navigation_mode": "guided",
+   "languages": [
+    "en",
+    "fr"
+   ],
+   "default_language": "it",
+   "translations": {
+    "en": {
+     "title": "Three capitals in ten years",
+     "description": "Turin, Florence, Rome: between 1861 and 1871 the Kingdom of Italy moved its capital twice. A story in three languages, showing translations and the language switch in the viewer."
+    },
+    "fr": {
+     "title": "Trois capitales en dix ans",
+     "description": "Turin, Florence, Rome : entre 1861 et 1871 le Royaume d'Italie change deux fois de capitale. Un récit en trois langues, qui montre les traductions et le sélecteur de langue."
+    }
+   }
+  }
+ },
+ "layers": [],
+ "slides": [
+  {
+   "layout": "cover",
+   "title": "Tre capitali in dieci anni",
+   "narrative": "<h2>Tre capitali in dieci anni</h2><p>Il Regno d'Italia nasce nel 1861 con la capitale a Torino. Dieci anni dopo la capitale è Roma, e in mezzo c'è stata Firenze.</p><p><em>In alto a sinistra c'è il selettore della lingua: questa storia si legge in italiano, inglese e francese.</em></p>",
+   "map_center": {
+    "lng": 11.5,
+    "lat": 43.5
+   },
+   "map_zoom": 5.4,
+   "style_overrides": {
+    "transition": "fade",
+    "translations": {
+     "en": {
+      "title": "Three capitals in ten years",
+      "narrative": "<h2>Three capitals in ten years</h2><p>The Kingdom of Italy was born in 1861 with its capital in Turin. Ten years later the capital was Rome, with Florence in between.</p><p><em>The language switch is at the top left: this story can be read in Italian, English and French.</em></p>"
+     },
+     "fr": {
+      "title": "Trois capitales en dix ans",
+      "narrative": "<h2>Trois capitales en dix ans</h2><p>Le Royaume d'Italie naît en 1861 avec Turin pour capitale. Dix ans plus tard la capitale est Rome, et entre les deux il y a eu Florence.</p><p><em>Le sélecteur de langue se trouve en haut à gauche : ce récit se lit en italien, en anglais et en français.</em></p>"
+     }
+    }
+   }
+  },
+  {
+   "layout": "side-left",
+   "title": "Torino, 1861",
+   "narrative": "<h2>Torino, 1861</h2><p>Il 17 marzo 1861 viene proclamato il Regno d'Italia. La capitale è quella del Regno di Sardegna, Torino, e la Camera dei deputati si riunisce a Palazzo Carignano, dove sedeva già il parlamento subalpino.</p><p>L'aula si rivela subito troppo piccola per i deputati di un paese intero.</p>",
+   "map_center": {
+    "lng": 7.6857,
+    "lat": 45.0689
+   },
+   "map_zoom": 15.5,
+   "map_pitch": 45,
+   "map_bearing": -15,
+   "map_animation": "cinematic",
+   "markers": [
+    {
+     "lng": 7.6857,
+     "lat": 45.0689,
+     "title": "Palazzo Carignano",
+     "popup_content": "<p>1861-1865</p>",
+     "icon": "bank|medium|circle",
+     "color": "#1a73e8"
+    }
+   ],
+   "style_overrides": {
+    "transition": "fade",
+    "translations": {
+     "en": {
+      "title": "Turin, 1861",
+      "narrative": "<h2>Turin, 1861</h2><p>On 17 March 1861 the Kingdom of Italy was proclaimed. Its capital was that of the Kingdom of Sardinia, Turin, and the Chamber of Deputies met in Palazzo Carignano, where the Subalpine parliament had already sat.</p><p>The chamber at once proved too small for the deputies of a whole country.</p>"
+     },
+     "fr": {
+      "title": "Turin, 1861",
+      "narrative": "<h2>Turin, 1861</h2><p>Le 17 mars 1861 le Royaume d'Italie est proclamé. Sa capitale est celle du Royaume de Sardaigne, Turin, et la Chambre des députés se réunit au Palazzo Carignano, où siégeait déjà le parlement subalpin.</p><p>La salle se révèle aussitôt trop petite pour les députés d'un pays entier.</p>"
+     }
+    }
+   }
+  },
+  {
+   "layout": "side-right",
+   "title": "Firenze, 1865",
+   "narrative": "<h2>Firenze, 1865</h2><p>Con la convenzione di settembre del 1864 il governo si impegna a spostare la capitale. Dal 3 febbraio 1865 la capitale è Firenze, più al centro della penisola.</p><p>Il parlamento si insedia a Palazzo Vecchio, nel salone dei Cinquecento. Resterà capitale sei anni.</p>",
+   "map_center": {
+    "lng": 11.2562,
+    "lat": 43.7693
+   },
+   "map_zoom": 15.8,
+   "map_pitch": 50,
+   "map_bearing": 25,
+   "map_animation": "cinematic",
+   "markers": [
+    {
+     "lng": 11.2562,
+     "lat": 43.7693,
+     "title": "Palazzo Vecchio",
+     "popup_content": "<p>1865-1871</p>",
+     "icon": "bank|medium|circle",
+     "color": "#c1440e"
+    }
+   ],
+   "style_overrides": {
+    "transition": "fade",
+    "translations": {
+     "en": {
+      "title": "Florence, 1865",
+      "narrative": "<h2>Florence, 1865</h2><p>With the September Convention of 1864 the government undertook to move the capital. From 3 February 1865 the capital was Florence, closer to the centre of the peninsula.</p><p>Parliament settled in Palazzo Vecchio, in the Hall of the Five Hundred. Florence remained the capital for six years.</p>"
+     },
+     "fr": {
+      "title": "Florence, 1865",
+      "narrative": "<h2>Florence, 1865</h2><p>Par la convention de septembre 1864 le gouvernement s'engage à déplacer la capitale. À partir du 3 février 1865 la capitale est Florence, plus au centre de la péninsule.</p><p>Le parlement s'installe au Palazzo Vecchio, dans la salle des Cinq-Cents. Florence restera capitale six ans.</p>"
+     }
+    }
+   }
+  },
+  {
+   "layout": "side-left",
+   "title": "Roma, 1871",
+   "narrative": "<h2>Roma, 1871</h2><p>Il 20 settembre 1870 le truppe italiane entrano a Roma dalla breccia di Porta Pia. Il 3 febbraio 1871 una legge trasferisce la capitale, e la Camera dei deputati si stabilisce a Palazzo Montecitorio.</p><p>Sulla mappa ci sono tutti e due i luoghi: la breccia e l'aula.</p>",
+   "map_center": {
+    "lng": 12.4895,
+    "lat": 41.9052
+   },
+   "map_zoom": 14.4,
+   "map_pitch": 40,
+   "map_bearing": 10,
+   "map_animation": "cinematic",
+   "markers": [
+    {
+     "lng": 12.4787,
+     "lat": 41.9011,
+     "title": "Palazzo Montecitorio",
+     "popup_content": "<p>1871</p>",
+     "icon": "bank|medium|circle",
+     "color": "#0b8043"
+    },
+    {
+     "lng": 12.5011,
+     "lat": 41.9092,
+     "title": "Porta Pia",
+     "popup_content": "<p>20.09.1870</p>",
+     "icon": "flag-fill|medium|circle",
+     "color": "#b30000"
+    }
+   ],
+   "style_overrides": {
+    "transition": "fade",
+    "translations": {
+     "en": {
+      "title": "Rome, 1871",
+      "narrative": "<h2>Rome, 1871</h2><p>On 20 September 1870 Italian troops entered Rome through the breach of Porta Pia. On 3 February 1871 a law moved the capital, and the Chamber of Deputies settled in Palazzo Montecitorio.</p><p>Both places are on the map: the breach and the chamber.</p>"
+     },
+     "fr": {
+      "title": "Rome, 1871",
+      "narrative": "<h2>Rome, 1871</h2><p>Le 20 septembre 1870 les troupes italiennes entrent dans Rome par la brèche de Porta Pia. Le 3 février 1871 une loi transfère la capitale, et la Chambre des députés s'installe au Palazzo Montecitorio.</p><p>Les deux lieux sont sur la carte : la brèche et la salle.</p>"
+     }
+    }
+   }
+  },
+  {
+   "layout": "text-only",
+   "title": "Come è fatta",
+   "narrative": "<h2>Come è fatta</h2><p>Nell'editor, il pulsante <strong>Traduzioni</strong> apre una tabella: per ogni lingua si scrivono titolo e testo della storia e di ogni slide. I campi lasciati vuoti mostrano l'originale, quindi una traduzione a metà non lascia mai una slide vuota.</p><p>Con una chiave AI configurata, <strong>Traduci i campi vuoti con l'AI</strong> prepara una prima versione da rivedere.</p><p>La lingua si può anche fissare dall'indirizzo, aggiungendo <code>lang=en</code>: utile per incorporare la stessa storia in due pagine di lingue diverse.</p>",
+   "style_overrides": {
+    "transition": "fade",
+    "translations": {
+     "en": {
+      "title": "How it is made",
+      "narrative": "<h2>How it is made</h2><p>In the editor, the <strong>Translations</strong> button opens a table: for each language you write the title and text of the story and of every slide. Fields left empty show the original, so a half-finished translation never leaves a slide blank.</p><p>With an AI key configured, <strong>Translate empty fields with AI</strong> prepares a first draft to review.</p><p>The language can also be set from the address by adding <code>lang=en</code>: handy for embedding the same story in two pages in different languages.</p>"
+     },
+     "fr": {
+      "title": "Comment c’est fait",
+      "narrative": "<h2>Comment c’est fait</h2><p>Dans l'éditeur, le bouton <strong>Traductions</strong> ouvre un tableau : pour chaque langue on écrit le titre et le texte du récit et de chaque diapositive. Les champs laissés vides affichent l'original, donc une traduction à moitié faite ne laisse jamais une diapositive vide.</p><p>Avec une clé IA configurée, <strong>Traduire les champs vides avec l'IA</strong> prépare une première version à relire.</p><p>La langue peut aussi être fixée depuis l'adresse, en ajoutant <code>lang=fr</code> : pratique pour intégrer le même récit dans deux pages de langues différentes.</p>"
+     }
+    }
+   }
+  }
+ ]
+}

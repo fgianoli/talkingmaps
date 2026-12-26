@@ -595,6 +595,8 @@ const StoryViewer = {
                 const value = givenOptions[key];
                 if (['string', 'number', 'boolean'].includes(typeof value)) tlOptions[key] = value;
             }
+            // Dates and controls follow the reader's language unless the author chose one
+            if (!tlOptions.language) tlOptions.language = I18n.getLang();
             const timeline = new TL.Timeline(container.id, tljsData, tlOptions);
             // Listen for slide changes — fly to location if available
             timeline.on('change', (data) => {
@@ -1531,9 +1533,14 @@ const StoryViewer = {
         // Visible layers
         if (this._data.layers) {
             this._data.layers.forEach(l => {
+                // Either a plain boolean or {visible, opacity}: the object form is
+                // always truthy, so hidden layers were listed all the same
                 const vis = slide.layer_visibility?.[l.layer_id];
-                const isVis = vis !== undefined ? vis : l.visible;
+                const isVis = vis === undefined ? l.visible !== false
+                    : (typeof vis === 'object' && vis !== null ? vis.visible !== false : !!vis);
                 if (!isVis) return;
+                // An image layer has no symbols to explain
+                if (['xyz', 'wms', 'wmts', 'cog', 'hillshade'].includes(l.layer_type)) return;
                 const style = l.custom_style && Object.keys(l.custom_style).length ? l.custom_style : l.style_config;
                 const color = style?.paint?.['fill-color'] || style?.paint?.['line-color'] || style?.paint?.['circle-color'] || '#4f6df5';
                 const type = style?.type || l.layer_type || 'fill';

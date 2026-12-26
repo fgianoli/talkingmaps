@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img">
+  <defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#23324d"/><stop offset="100%" stop-color="#4a5f8a"/></linearGradient></defs>
+  <rect width="1200" height="630" fill="url(#gc)"/>
+  <path d="M330 170 C520 250 560 330 600 330 C650 330 700 400 850 480" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5" stroke-dasharray="14 12"/>
+  <g font-family="Ubuntu, Arial, sans-serif" fill="#ffffff">
+    <circle cx="330" cy="170" r="30" fill="#1a73e8"/><text x="380" y="160" font-size="40">Torino</text><text x="380" y="198" font-size="26" fill-opacity="0.75">1861</text>
+    <circle cx="600" cy="330" r="30" fill="#c1440e"/><text x="650" y="320" font-size="40">Firenze</text><text x="650" y="358" font-size="26" fill-opacity="0.75">1865</text>
+    <circle cx="850" cy="480" r="30" fill="#0b8043"/><text x="900" y="470" font-size="40">Roma</text><text x="900" y="508" font-size="26" fill-opacity="0.75">1871</text>
+  </g>
+</svg>

@@ -153,9 +153,10 @@ Le basemap sono le mappe di sfondo disponibili per tutte le storie.
 ### Basemap predefinite
 - OpenStreetMap
 - Satellite (ESRI)
-- CartoDB Positron (chiaro)
-- CartoDB Dark Matter (scuro)
-- Stamen Watercolor
+- Light Gray (ESRI), chiara
+- Dark Gray (ESRI), scura
+
+Le due basemap grigie sostituiscono CartoDB Positron e Dark Matter, i cui tasselli ora richiedono una chiave API e arrivano con la scritta "API KEY REQUIRED". Sulle installazioni esistenti la sostituzione avviene da sola all'aggiornamento, e le slide che le usavano restano con uno sfondo chiaro o scuro.
 
 ### Aggiungere WMS regionale come basemap
 
