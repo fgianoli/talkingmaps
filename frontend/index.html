@@ -256,7 +256,7 @@ docker compose up -d
     <!-- ═══ STORY VIEWER (full-screen) ═══ -->
     <div id="story-viewer" class="d-none">
         <div id="viewer-toolbar">
-            <button class="btn btn-sm btn-light" id="viewer-close" title="Chiudi">
+            <button class="btn btn-sm btn-light" id="viewer-close" title="Close">
                 <i class="bi bi-x-lg"></i>
             </button>
             <span id="viewer-title"></span>
@@ -271,7 +271,7 @@ docker compose up -d
                         <div class="viewer-geocode-results" id="viewer-geocode-results"></div>
                     </div>
                 </div>
-                <button class="btn btn-sm btn-light" id="viewer-toggle-3d" title="Vista 3D">
+                <button class="btn btn-sm btn-light" id="viewer-toggle-3d" title="3D">
                     <i class="bi bi-badge-3d"></i>
                 </button>
                 <button class="btn btn-sm btn-light" id="viewer-basemap-btn" title="Basemap">
@@ -295,8 +295,8 @@ docker compose up -d
         <div id="viewer-narrative"></div>
 
         <div id="viewer-nav">
-            <button class="btn btn-light" id="viewer-prev"><i class="bi bi-chevron-up"></i></button>
-            <button class="btn btn-light" id="viewer-next"><i class="bi bi-chevron-down"></i></button>
+            <button class="btn btn-light" id="viewer-prev" title="Previous"><i class="bi bi-chevron-up"></i></button>
+            <button class="btn btn-light" id="viewer-next" title="Next"><i class="bi bi-chevron-down"></i></button>
         </div>
 
         <div id="viewer-basemap-selector" class="d-none"></div>

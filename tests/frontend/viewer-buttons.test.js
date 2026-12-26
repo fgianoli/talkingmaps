@@ -89,6 +89,29 @@ const page = (secure) => {
     check('index button no longer sits on the toolbar', /bottom:\s*\d+px/.test(toc) && !/top:\s*16px/.test(toc), toc.slice(0, 80));
     check('zoom buttons clear of the toolbar', /#viewer-map \.maplibregl-ctrl-top-right \{ top: 96px; \}/.test(css));
 
+    // ── Names, previews, phone layout ──
+    const i18nSrc = read('frontend/js/i18n.js');
+    const keys = ['btn_close', 'btn_search', 'btn_3d', 'btn_basemap', 'btn_print', 'btn_share', 'btn_prev', 'btn_next', 'swipe_hint', 'cesium_missing', 'cesium_error'];
+    const short = keys.filter(k => (i18nSrc.match(new RegExp(`'viewer\\.${k}':`, 'g')) || []).length !== 5);
+    check('every viewer button has a name in the five languages', short.length === 0, short.join());
+    check('the swipe hint is no longer fixed in English', !viewerSrc.includes('Swipe to navigate'));
+    check('3D messages go through the translations', !/App\.toast\('(CesiumJS|Errore)/.test(viewerSrc));
+
+    const thumbSrc = viewerSrc.slice(viewerSrc.indexOf('    _basemapThumb(basemap) {'), viewerSrc.indexOf('    _setupBasemapSelector(basemaps) {'));
+    const thumb = new Function(`return ({ _slides: [{ map_center: { lng: 12.33, lat: 45.44 } }], ${thumbSrc.trim().replace(/,\s*$/, '')} })`)();
+    check('preview of a tiled basemap is the tile over the story',
+        thumb._basemapThumb({ url: 'https://t.example/{z}/{x}/{y}.png' }) === 'https://t.example/6/34/22.png',
+        thumb._basemapThumb({ url: 'https://t.example/{z}/{x}/{y}.png' }));
+    check('ESRI order (z/y/x) is respected',
+        thumb._basemapThumb({ url: 'https://e.example/tile/{z}/{y}/{x}' }) === 'https://e.example/tile/6/22/34');
+    check('a picture set by the administrator wins', thumb._basemapThumb({ thumbnail: '/uploads/t.png', url: 'https://t.example/{z}/{x}/{y}.png' }) === '/uploads/t.png');
+    check('a WMS has no preview', thumb._basemapThumb({ url: 'https://w.example/wms?bbox={bbox-epsg-3857}' }) === null);
+    check('a template that cannot be filled has no preview', thumb._basemapThumb({ url: 'https://t.example/{z}/{x}/{y}.png?key={key}' }) === null);
+    check('previews carry no inline handler', !/<img[^>]*onerror/.test(viewerSrc.slice(viewerSrc.indexOf('    _setupBasemapSelector(basemaps) {'), viewerSrc.indexOf('    // ── Keyboard'))));
+
+    const ecss = read('frontend/css/editor.css');
+    check('on a phone the legend goes under the comparison labels', /#story-viewer:has\(\.map-compare-label\) \.viewer-legend \{\s*top: 108px;/.test(ecss));
+
     console.log(failures ? `\n${failures} FAILED` : '\nALL VIEWER BUTTON CHECKS PASSED');
     process.exit(failures ? 1 : 0);
 })();

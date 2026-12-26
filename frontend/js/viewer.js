@@ -114,11 +114,24 @@ const StoryViewer = {
         if ('ontouchstart' in window && !sessionStorage.getItem('tm_swipe_hint')) {
             const hint = document.createElement('div');
             hint.className = 'mobile-swipe-hint';
-            hint.innerHTML = '<i class="bi bi-hand-index"></i> Swipe to navigate';
+            hint.innerHTML = `<i class="bi bi-hand-index"></i> ${App.escHtml(I18n.t('viewer.swipe_hint'))}`;
             document.getElementById('story-viewer')?.appendChild(hint);
             sessionStorage.setItem('tm_swipe_hint', '1');
             setTimeout(() => hint.remove(), 3500);
         }
+
+        // Button names in the reader's language, for the tooltip and for screen readers
+        Object.entries({
+            'viewer-close': 'viewer.btn_close', 'viewer-toggle-3d': 'viewer.btn_3d',
+            'viewer-basemap-btn': 'viewer.btn_basemap', 'viewer-print-btn': 'viewer.btn_print',
+            'viewer-share-btn': 'viewer.btn_share', 'viewer-prev': 'viewer.btn_prev',
+            'viewer-next': 'viewer.btn_next', 'viewer-geocode-toggle': 'viewer.btn_search',
+        }).forEach(([id, key]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.title = I18n.t(key);
+            el.setAttribute('aria-label', I18n.t(key));
+        });
 
         // Navigation buttons
         document.getElementById('viewer-prev').onclick = () => this.goTo(this._currentSlide - 1);
@@ -1892,7 +1905,7 @@ const StoryViewer = {
     // ── 3D Toggle ────────────────────────
     _toggle3D() {
         if (typeof Cesium === 'undefined') {
-            App.toast('CesiumJS non caricato. Controlla la connessione.', 'warning');
+            App.toast(I18n.t('viewer.cesium_missing'), 'warning');
             return;
         }
 
@@ -1930,7 +1943,7 @@ const StoryViewer = {
                     }
                 } catch (err) {
                     console.error('Cesium 3D init error:', err);
-                    App.toast('Errore inizializzazione vista 3D', 'danger');
+                    App.toast(I18n.t('viewer.cesium_error'), 'danger');
                     // Revert to 2D
                     this._is3D = false;
                     mapEl.style.display = 'block';
@@ -1952,6 +1965,29 @@ const StoryViewer = {
     },
 
     // ── Basemap Selector ─────────────────
+    /**
+     * A picture of what a basemap looks like: the one its administrator set, or
+     * for tiled basemaps the tile over the place the story opens on. Null when
+     * neither can be had (a WMS, a vector style), and the menu shows an icon.
+     */
+    _basemapThumb(basemap) {
+        if (basemap?.thumbnail) return String(basemap.thumbnail);
+        const url = String(basemap?.url || '');
+        if (!/^https?:\/\//i.test(url) || !url.includes('{z}') || !url.includes('{x}') || !url.includes('{y}')) return null;
+        const first = this._slides?.[0];
+        const lng = Number(first?.map_center?.lng ?? 12.49);
+        const lat = Math.max(-85, Math.min(85, Number(first?.map_center?.lat ?? 41.89)));
+        const z = 6;
+        const n = 2 ** z;
+        const x = Math.min(n - 1, Math.max(0, Math.floor((lng + 180) / 360 * n)));
+        const rad = lat * Math.PI / 180;
+        const y = Math.min(n - 1, Math.max(0, Math.floor((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n)));
+        const tile = url.replace('{z}', z).replace('{x}', x).replace('{y}', y)
+            .replace('{s}', 'a').replace('{r}', '').replace('{ratio}', '');
+        // Anything still in braces (a bounding box, a key) cannot be filled in here
+        return tile.includes('{') ? null : tile;
+    },
+
     _setupBasemapSelector(basemaps) {
         const selector = document.getElementById('viewer-basemap-selector');
         const btn = document.getElementById('viewer-basemap-btn');
@@ -1961,14 +1997,19 @@ const StoryViewer = {
             return;
         }
 
-        selector.innerHTML = basemaps.map((b, i) => `
+        const placeholder = `<div class="basemap-thumb-empty"><i class="bi bi-map"></i></div>`;
+        selector.innerHTML = basemaps.map((b, i) => {
+            const thumb = this._basemapThumb(b);
+            return `
             <div class="basemap-option ${i === 0 ? 'active' : ''}" data-index="${i}" title="${App.escHtml(b.name)}">
-                <div style="width:80px;height:60px;background:var(--tm-surface-light);display:flex;align-items:center;justify-content:center;">
-                    <i class="bi bi-map" style="font-size:20px;color:var(--tm-text-muted)"></i>
-                </div>
+                ${thumb ? `<img src="${App.escHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : placeholder}
                 <span>${App.escHtml(b.name)}</span>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
+        // A preview that does not arrive gives way to the plain icon
+        selector.querySelectorAll('img').forEach(img => {
+            img.addEventListener('error', () => { img.outerHTML = placeholder; }, { once: true });
+        });
 
         btn.onclick = () => selector.classList.toggle('d-none');
 

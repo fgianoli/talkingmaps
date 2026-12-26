@@ -288,7 +288,7 @@ Il pacchetto è una copia ferma al momento dell'esportazione. I contributi dei l
 | **Esc** | Chiudi il viewer |
 | **F** | Schermo intero |
 | **Bottoni ▲▼** | Navigazione in basso a destra |
-| **Icona mappa** | Cambia basemap |
+| **Icona mappa** | Cambia basemap, scegliendola da un menu con l'anteprima di ognuna |
 | **Icona 3D** | Attiva/disattiva vista 3D |
 | **Icona lente** | Cerca un luogo e porta lì la mappa |
 | **Icona stampante** | Apre la slide corrente, mappa e testo, pronta per la stampa |

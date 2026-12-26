@@ -1017,6 +1017,10 @@
         max-width: 60vw;
         padding: 8px 10px;
     }
+    /* In a comparison the two labels take that row: the legend goes under them */
+    #story-viewer:has(.map-compare-label) .viewer-legend {
+        top: 108px;
+    }
 }
 
 /* ── Marker Icon Grid ─────────────────── */
