@@ -729,7 +729,12 @@ const StoryViewer = {
         }
 
         // Camera animation (only for map layouts)
-        if (hasMap && slide.map_center) {
+        const slideBounds = this._slideBounds(slide);
+        if (hasMap && slideBounds && !this._is3D && !is3DLayout) {
+            // An extent rather than a centre and a zoom: the same area is in view
+            // on a wide screen and on a phone, clear of the text card
+            TmMap.fitBounds(slideBounds, this._boundsPadding(index));
+        } else if (hasMap && slide.map_center) {
             if (this._is3D || is3DLayout) {
                 // The slide's centre is what the camera looks at, as on the flat map
                 Cesium3D.flyTo({
@@ -776,10 +781,25 @@ const StoryViewer = {
 
         // Map comparison (swipe)
         const compare = slide.style_overrides?.compare;
-        if (compare?.enabled && compare.basemap_id && hasMap && !is3DLayout) {
-            const basemap = (this._data.basemaps || []).find(b => b.id == compare.basemap_id);
-            if (basemap) {
-                TmMap.enableCompare(basemap);
+        const compareLayers = compare?.enabled ? this._compareLayers(compare) : [];
+        if (compare?.enabled && (compare.basemap_id || compareLayers.length) && hasMap && !is3DLayout) {
+            // With layers on the right-hand side the background may well be the
+            // slide's own: two dates of the same product over the same basemap
+            const basemaps = this._data.basemaps || [];
+            const basemap = (compare.basemap_id && basemaps.find(b => b.id == compare.basemap_id))
+                || (compareLayers.length ? (basemaps.find(b => b.id == slide.basemap_id) || basemaps[0] || null) : null);
+            if (basemap || compareLayers.length) {
+                const pad = this._boundsPadding(index);
+                const mapW = mapContainer.clientWidth;
+                TmMap.enableCompare(basemap, {
+                    startX: mapW ? (pad.left + (mapW - pad.right)) / 2 : undefined,
+                    handleY: mapContainer.clientHeight ? (pad.top + (mapContainer.clientHeight - pad.bottom)) / 2 : undefined,
+                    layers: compareLayers,
+                    leftLabel: compare.left_label,
+                    rightLabel: compare.right_label,
+                });
+            } else {
+                TmMap.disableCompare();
             }
         } else {
             TmMap.disableCompare();
@@ -1521,12 +1541,135 @@ const StoryViewer = {
         };
     },
 
+    /**
+     * The extent a slide asks to show, as [[west, south], [east, north]], or null.
+     * Written in map_config.bounds as [west, south, east, north].
+     */
+    _slideBounds(slide) {
+        const b = slide?.map_config?.bounds;
+        if (!Array.isArray(b) || b.length !== 4) return null;
+        const [w, s, e, n] = b.map(Number);
+        if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) return null;
+        if (w < -180 || e > 180 || s < -90 || n > 90) return null;
+        return [[w, s], [e, n]];
+    },
+
+    /**
+     * Room to leave around an extent so the text card does not sit on it. Beside
+     * the map on a wide screen, the card takes a strip on its side; on a narrow
+     * one it spans the width and scrolls over the lower part of the map.
+     */
+    _boundsPadding(index) {
+        const base = 36;
+        const pad = { top: base + 48, right: base, bottom: base, left: base };
+        const mapEl = document.getElementById('viewer-map-container');
+        const slideEl = document.querySelector(`.viewer-slide[data-slide-index="${index}"]`);
+        const card = slideEl?.querySelector('.viewer-slide-content');
+        if (!mapEl || !card) return pad;
+        const mapW = mapEl.clientWidth, mapH = mapEl.clientHeight;
+        const cardW = card.offsetWidth, cardH = card.offsetHeight;
+        if (!mapW || !mapH || !cardW) return pad;
+        const layout = slideEl.dataset.layout;
+        if (cardW > mapW * 0.7) {
+            pad.bottom = Math.round(Math.min(cardH + base, mapH * 0.5));
+        } else if (layout === 'side-left') {
+            pad.left = cardW + base + 24;
+        } else if (layout === 'side-right') {
+            pad.right = cardW + base + 24;
+        }
+        // Never more padding than map: MapLibre refuses the move altogether
+        if (pad.left + pad.right > mapW * 0.8) { pad.left = base; pad.right = base; }
+        if (pad.top + pad.bottom > mapH * 0.8) { pad.top = base; pad.bottom = base; }
+        return pad;
+    },
+
+    /**
+     * The story layers a comparison draws on its right-hand side. The slide lists
+     * them the way it lists its own visible layers: {layerId: true | {visible, opacity}}.
+     */
+    _compareLayers(compare) {
+        const wanted = compare?.layer_visibility;
+        if (!wanted || typeof wanted !== 'object') return [];
+        return (this._data.layers || [])
+            .filter(l => {
+                const v = wanted[l.layer_id];
+                return typeof v === 'object' && v !== null ? v.visible !== false : !!v;
+            })
+            .map(l => {
+                const v = wanted[l.layer_id];
+                const style = l.custom_style && Object.keys(l.custom_style).length ? l.custom_style : l.style_config;
+                return {
+                    id: l.layer_id,
+                    layer_type: l.layer_type,
+                    source_config: l.source_config || {},
+                    style_config: style || {},
+                    opacity: (typeof v === 'object' && v !== null && v.opacity !== undefined) ? v.opacity : l.opacity,
+                };
+            });
+    },
+
     // ── Legend ─────────────────────────────
+    /** A colour is written into a style attribute: only what looks like one gets there. */
+    _legendColor(c) {
+        const s = String(c ?? '').trim();
+        return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\)|[a-z]+)$/i.test(s) ? s : '#4f6df5';
+    },
+
+    /**
+     * The legend an author wrote for a slide, as markup. An image layer (a
+     * satellite composite, a coloured raster) has no symbols the viewer could
+     * read a legend from, so the slide carries one: a title, classes with a
+     * colour each, and for continuous data a colour ramp with its ticks.
+     *
+     *   legend: { title, items: [{label, color, type: 'fill'|'line'|'circle'}],
+     *             ramp: { colors: [...], ticks: [{label, at: 0..100}] }, note }
+     */
+    _customLegendHtml(legend) {
+        const parts = [];
+        const ramp = legend.ramp;
+        if (ramp && Array.isArray(ramp.colors) && ramp.colors.length > 1) {
+            const stops = ramp.colors.map(c => this._legendColor(c)).join(',');
+            const ticks = (Array.isArray(ramp.ticks) ? ramp.ticks : []).map(t => {
+                const at = Math.max(0, Math.min(100, Number(t?.at) || 0));
+                return `<span class="legend-ramp-tick" style="left:${at}%">${App.escHtml(String(t?.label ?? ''))}</span>`;
+            }).join('');
+            parts.push(`<div class="legend-ramp">
+                <div class="legend-ramp-bar" style="background:linear-gradient(to right,${stops})"></div>
+                <div class="legend-ramp-ticks">${ticks}</div>
+            </div>`);
+        }
+        (Array.isArray(legend.items) ? legend.items : []).forEach(it => {
+            if (!it || !it.label) return;
+            const swatchClass = it.type === 'line' ? 'legend-swatch line' : 'legend-swatch';
+            parts.push(`<div class="legend-item">
+                <div class="${swatchClass}" style="background:${this._legendColor(it.color)}${it.type === 'circle' ? ';border-radius:50%' : ''}"></div>
+                <span class="legend-label">${App.escHtml(String(it.label))}</span>
+            </div>`);
+        });
+        if (legend.note) parts.push(`<div class="legend-note">${App.escHtml(String(legend.note))}</div>`);
+        return parts.join('');
+    },
+
     _renderLegend(slide) {
         document.getElementById('viewer-legend')?.remove();
         const layout = slide.layout || 'side-left';
         const hasMap = this._mapLayouts.includes(layout);
         if (!hasMap) return;
+
+        // A legend written for the slide replaces the one worked out from the
+        // layers. An empty one is a way of saying "no legend here".
+        const custom = slide.style_overrides?.legend;
+        if (custom && typeof custom === 'object') {
+            const body = this._customLegendHtml(custom);
+            if (!body) return;
+            const el = document.createElement('div');
+            el.id = 'viewer-legend';
+            el.className = 'viewer-legend viewer-legend-custom';
+            el.dataset.layout = layout;
+            el.innerHTML = `<h4><i class="bi bi-list-ul"></i> ${App.escHtml(String(custom.title || I18n.t('viewer.legend')))}</h4>${body}`;
+            document.getElementById('story-viewer').appendChild(el);
+            return;
+        }
 
         const items = [];
 
@@ -1541,6 +1684,7 @@ const StoryViewer = {
                 if (!isVis) return;
                 // An image layer has no symbols to explain
                 if (['xyz', 'wms', 'wmts', 'cog', 'hillshade'].includes(l.layer_type)) return;
+                if (l.layer_type === 'pmtiles' && !l.source_config?.sourceLayer) return;
                 const style = l.custom_style && Object.keys(l.custom_style).length ? l.custom_style : l.style_config;
                 const color = style?.paint?.['fill-color'] || style?.paint?.['line-color'] || style?.paint?.['circle-color'] || '#4f6df5';
                 const type = style?.type || l.layer_type || 'fill';
@@ -1592,6 +1736,8 @@ const StoryViewer = {
         const legend = document.createElement('div');
         legend.id = 'viewer-legend';
         legend.className = 'viewer-legend';
+        // Lets the stylesheet keep it clear of a text card on the same side
+        legend.dataset.layout = layout;
         // Labels are layer names, marker titles and category names: all written by
         // people, so all escaped. The colour goes into a style attribute and is
         // only accepted when it looks like one.
@@ -1881,6 +2027,8 @@ const StoryViewer = {
         }, { passive: true });
 
         viewer.addEventListener('touchend', (e) => {
+            // The finger was moving the divider of a comparison, not the story
+            if (this._compareTouch) return;
             const dx = e.changedTouches[0].clientX - touchStartX;
             const dy = e.changedTouches[0].clientY - touchStartY;
             const dt = Date.now() - touchStartTime;
@@ -1936,6 +2084,35 @@ const StoryViewer = {
             const init = { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY, button: 0 };
             ['mousedown', 'mouseup', 'click'].forEach(type => below.dispatchEvent(new MouseEvent(type, init)));
         });
+
+        // The divider of a comparison lies under this layer too. A finger put on
+        // it used to scroll the story, or turn the page when it moved sideways:
+        // on a phone the comparison could be looked at and never moved.
+        let draggingDivider = false;
+        narrative.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            // On the text a touch is a scroll, wherever the divider runs behind it
+            if (e.target.closest?.('.viewer-slide-content')) return;
+            const t = e.touches[0];
+            if (!TmMap.compareHit(t.clientX, t.clientY)) return;
+            draggingDivider = true;
+            this._compareTouch = true;
+            e.preventDefault();
+        }, { passive: false });
+        narrative.addEventListener('touchmove', (e) => {
+            if (!draggingDivider || !e.touches.length) return;
+            e.preventDefault();
+            TmMap.compareMoveTo(e.touches[0].clientX);
+        }, { passive: false });
+        const endDividerDrag = () => {
+            if (!draggingDivider) return;
+            draggingDivider = false;
+            // Cleared after this event has finished bubbling: the swipe handler
+            // on the viewer must still see that the gesture was not a page turn
+            setTimeout(() => { this._compareTouch = false; }, 0);
+        };
+        narrative.addEventListener('touchend', endDividerDrag);
+        narrative.addEventListener('touchcancel', endDividerDrag);
     },
 
     // ── Geocode Search ──────────────────

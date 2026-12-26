@@ -810,7 +810,8 @@
     pointer-events: none;
     backdrop-filter: blur(4px);
     white-space: nowrap;
-    max-width: 140px;
+    /* Room for a date and a few words; never more than its half of the map */
+    max-width: min(44%, 320px);
     overflow: hidden;
     text-overflow: ellipsis;
 }

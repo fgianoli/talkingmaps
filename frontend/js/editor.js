@@ -264,6 +264,8 @@ const StoryEditor = {
                 opacity: l.opacity,
             }));
         }
+        // The first slide was selected before its layers existed
+        TmMap.whenReady(() => this._applySlideLayers(this._slides[this._currentSlideIdx]));
 
         this._map.on('moveend', () => {
             const c = this._map.getCenter();
@@ -819,6 +821,9 @@ const StoryEditor = {
             });
         }
 
+        // The layers this slide shows, as the reader will see them
+        this._applySlideLayers(slide);
+
         const markers = (this._data?.markers || []).filter(m => m.slide_id === slide.id);
         TmMap.addMarkers(markers, (m) => this._editMarker(m.id));
 
@@ -826,6 +831,31 @@ const StoryEditor = {
         TmMap.setDrawFeatures(slide.style_overrides?.drawn_features || null);
 
         this._renderProps(slide);
+    },
+
+    /**
+     * Show on the editor's map the layers the selected slide shows, at its
+     * opacity. The map used to keep every layer of the story switched on whatever
+     * the slide: with a few layers that went unnoticed, with twenty the slide
+     * being edited was buried under all the others.
+     */
+    _applySlideLayers(slide) {
+        if (!slide || !this._currentSlideHasMap()) return;
+        (this._layers || []).forEach(l => {
+            const override = slide.layer_visibility?.[l.layer_id];
+            let visible = l.visible !== false;
+            let opacity = l.opacity ?? 1;
+            if (override !== undefined) {
+                if (typeof override === 'object' && override !== null) {
+                    visible = override.visible !== false;
+                    if (override.opacity !== undefined) opacity = override.opacity;
+                } else {
+                    visible = !!override;
+                }
+            }
+            TmMap.setLayerVisibility(l.layer_id, visible);
+            TmMap.setLayerOpacity(l.layer_id, opacity);
+        });
     },
 
     // ── Properties Panel ─────────────────
@@ -1171,6 +1201,12 @@ const StoryEditor = {
                     <button class="btn btn-sm btn-outline-primary w-100 mt-2" id="btn-capture-map-state">
                         <i class="bi bi-camera"></i> ${t('editor.capture_view')}
                     </button>
+                    <div class="form-check form-switch mt-2">
+                        <input class="form-check-input" type="checkbox" id="prop-fit-bounds"
+                            ${Array.isArray(slide.map_config?.bounds) ? 'checked' : ''}>
+                        <label class="form-check-label" for="prop-fit-bounds">${t('editor.fit_bounds')}</label>
+                    </div>
+                    <small class="text-muted d-block">${t('editor.fit_bounds_hint')}</small>
                     ${slide.map_center ? `
                         <small class="text-muted d-block mt-1">
                             ${t('editor.view_set')} ${slide.map_center.lat?.toFixed(3)}, ${slide.map_center.lng?.toFixed(3)} z${slide.map_zoom?.toFixed(1)}
@@ -1247,6 +1283,73 @@ const StoryEditor = {
                             `).join('')}
                         </select>
                     </div>
+                    <div id="compare-layers-row" style="${slide.style_overrides?.compare?.enabled ? '' : 'display:none'}">
+                        ${(() => {
+                            const rasters = (this._layers || []).filter(l => TmMap.RASTER_TYPES.includes(l.layer_type) && !l.source_config?.sourceLayer);
+                            if (!rasters.length) return '';
+                            const on = slide.style_overrides?.compare?.layer_visibility || {};
+                            const isOn = id => (typeof on[id] === 'object' && on[id] !== null ? on[id].visible !== false : !!on[id]);
+                            return `<div class="prop-row">
+                                <label>${t('editor.compare_layers')}</label>
+                                ${rasters.map(l => `
+                                    <div class="form-check">
+                                        <input class="form-check-input prop-compare-layer" type="checkbox" id="prop-compare-layer-${l.layer_id}"
+                                            data-layer-id="${l.layer_id}" ${isOn(l.layer_id) ? 'checked' : ''}>
+                                        <label class="form-check-label" for="prop-compare-layer-${l.layer_id}">${App.escHtml(l.layer_name)}</label>
+                                    </div>`).join('')}
+                                <small class="text-muted d-block">${t('editor.compare_layers_hint')}</small>
+                            </div>`;
+                        })()}
+                        <div class="prop-row">
+                            <label>${t('editor.compare_labels')}</label>
+                            <input type="text" class="form-control" id="prop-compare-left-label" maxlength="60"
+                                value="${App.escHtml(slide.style_overrides?.compare?.left_label || '')}" placeholder="${t('editor.compare_left_label')}">
+                            <input type="text" class="form-control mt-1" id="prop-compare-right-label" maxlength="60"
+                                value="${App.escHtml(slide.style_overrides?.compare?.right_label || '')}" placeholder="${t('editor.compare_right_label')}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="prop-section">
+                    <div class="prop-section-title"><i class="bi bi-list-ul"></i> ${t('editor.legend')}</div>
+                    ${(() => {
+                        const lg = slide.style_overrides?.legend;
+                        const body = lg && typeof lg === 'object';
+                        const mode = !body ? 'auto' : ((lg.items?.length || lg.ramp?.colors?.length || lg.note) ? 'custom' : 'none');
+                        const ramp = this._legendRampToText(lg?.ramp);
+                        return `
+                    <div class="prop-row">
+                        <select class="form-select" id="prop-legend-mode">
+                            <option value="auto" ${mode === 'auto' ? 'selected' : ''}>${t('editor.legend_auto')}</option>
+                            <option value="custom" ${mode === 'custom' ? 'selected' : ''}>${t('editor.legend_custom')}</option>
+                            <option value="none" ${mode === 'none' ? 'selected' : ''}>${t('editor.legend_none')}</option>
+                        </select>
+                    </div>
+                    <div id="legend-custom-fields" style="${mode === 'custom' ? '' : 'display:none'}">
+                        <div class="prop-row">
+                            <label>${t('editor.legend_title')}</label>
+                            <input type="text" class="form-control legend-field" id="prop-legend-title" maxlength="80" value="${App.escHtml(lg?.title || '')}">
+                        </div>
+                        <div class="prop-row">
+                            <label>${t('editor.legend_items')}</label>
+                            <textarea class="form-control legend-field" id="prop-legend-items" rows="5" spellcheck="false"
+                                placeholder="#1f4e63 ${t('editor.legend_items_example')}">${App.escHtml(this._legendItemsToText(lg?.items))}</textarea>
+                            <small class="text-muted d-block">${t('editor.legend_items_hint')}</small>
+                        </div>
+                        <div class="prop-row">
+                            <label>${t('editor.legend_ramp')}</label>
+                            <input type="text" class="form-control legend-field" id="prop-legend-ramp-colors" spellcheck="false"
+                                value="${App.escHtml(ramp.colors)}" placeholder="#440154 #21918c #fde725">
+                            <input type="text" class="form-control legend-field mt-1" id="prop-legend-ramp-ticks" spellcheck="false"
+                                value="${App.escHtml(ramp.ticks)}" placeholder="0 °C@0, 15 °C@50, 30 °C@100">
+                            <small class="text-muted d-block">${t('editor.legend_ramp_hint')}</small>
+                        </div>
+                        <div class="prop-row">
+                            <label>${t('editor.legend_note')}</label>
+                            <input type="text" class="form-control legend-field" id="prop-legend-note" maxlength="200" value="${App.escHtml(lg?.note || '')}">
+                        </div>
+                    </div>`;
+                    })()}
                 </div>
 
                 <div class="prop-section">
@@ -1580,6 +1683,10 @@ const StoryEditor = {
         });
 
         document.getElementById('btn-capture-map-state')?.addEventListener('click', () => this._captureMapState());
+        document.getElementById('prop-fit-bounds')?.addEventListener('change', (e) => {
+            const s = this._slides[this._currentSlideIdx];
+            if (s) this._setSlideBounds(s, e.target.checked);
+        });
         document.getElementById('editor-capture-view')?.addEventListener('click', () => this._captureMapState());
 
         // Undo snapshot on title/narrative blur (not on every keystroke)
@@ -1685,6 +1792,8 @@ const StoryEditor = {
                 const enabled = compareEnableEl.checked;
                 const compareRow = document.getElementById('compare-basemap-row');
                 if (compareRow) compareRow.style.display = enabled ? '' : 'none';
+                const compareLayersRow = document.getElementById('compare-layers-row');
+                if (compareLayersRow) compareLayersRow.style.display = enabled ? '' : 'none';
                 const basemapSelect = document.getElementById('prop-compare-basemap');
                 const basemap_id = basemapSelect ? parseInt(basemapSelect.value) : null;
                 s.style_overrides = {
@@ -1692,6 +1801,41 @@ const StoryEditor = {
                     compare: enabled ? { enabled: true, basemap_id, mode: 'swipe' } : { enabled: false },
                 };
             });
+        }
+        // What the right-hand side shows, and what the two sides are called
+        const syncCompareExtras = () => {
+            const s = this._slides[this._currentSlideIdx];
+            if (!s || !s.style_overrides?.compare?.enabled) return;
+            const compare = { ...s.style_overrides.compare };
+            const boxes = body.querySelectorAll('.prop-compare-layer');
+            if (boxes.length) {
+                const vis = {};
+                boxes.forEach(b => { if (b.checked) vis[b.dataset.layerId] = { visible: true, opacity: 1 }; });
+                if (Object.keys(vis).length) compare.layer_visibility = vis; else delete compare.layer_visibility;
+            }
+            const left = document.getElementById('prop-compare-left-label')?.value.trim();
+            const right = document.getElementById('prop-compare-right-label')?.value.trim();
+            if (left) compare.left_label = left; else delete compare.left_label;
+            if (right) compare.right_label = right; else delete compare.right_label;
+            s.style_overrides = { ...s.style_overrides, compare };
+        };
+        body.querySelectorAll('.prop-compare-layer').forEach(b => b.addEventListener('change', syncCompareExtras));
+        ['prop-compare-left-label', 'prop-compare-right-label'].forEach(id =>
+            document.getElementById(id)?.addEventListener('change', syncCompareExtras));
+
+        // Slide legend
+        const legendModeEl = document.getElementById('prop-legend-mode');
+        if (legendModeEl) {
+            const syncLegend = () => {
+                const s = this._slides[this._currentSlideIdx];
+                if (s) this._readLegendFields(s);
+            };
+            legendModeEl.addEventListener('change', () => {
+                const fields = document.getElementById('legend-custom-fields');
+                if (fields) fields.style.display = legendModeEl.value === 'custom' ? '' : 'none';
+                syncLegend();
+            });
+            body.querySelectorAll('.legend-field').forEach(f => f.addEventListener('change', syncLegend));
         }
         const compareBasemapEl = document.getElementById('prop-compare-basemap');
         if (compareBasemapEl) {
@@ -2133,8 +2277,87 @@ const StoryEditor = {
         slide.map_zoom = state.zoom;
         slide.map_bearing = state.bearing;
         slide.map_pitch = state.pitch;
+        // A slide framed by extent keeps showing the area in view now, whatever
+        // the reader's screen; otherwise the centre and zoom above are the view
+        this._setSlideBounds(slide, !!document.getElementById('prop-fit-bounds')?.checked, state);
         this._renderProps(slide);
         App.toast(I18n.t('editor.view_captured'), 'success');
+    },
+
+    /** Store, or drop, the extent a slide is framed by (map_config.bounds). */
+    _setSlideBounds(slide, on, state) {
+        const cfg = { ...(slide.map_config || {}) };
+        const b = (state || TmMap.getState()).bounds;
+        if (on && Array.isArray(b) && b.length === 4) cfg.bounds = b.map(v => Math.round(v * 1e5) / 1e5);
+        else delete cfg.bounds;
+        slide.map_config = cfg;
+        slide._mapConfigDirty = true;
+    },
+
+    // ── Slide legend: text form ───────────
+    /**
+     * A legend's classes as lines of text, one per class: "#1f4e63 Open water".
+     * A line starting with "-" or "o" before the colour is a line or a point.
+     */
+    _legendItemsToText(items) {
+        return (Array.isArray(items) ? items : []).filter(it => it && it.label).map(it => {
+            const mark = it.type === 'line' ? '- ' : it.type === 'circle' ? 'o ' : '';
+            return `${mark}${it.color || '#4f6df5'} ${it.label}`;
+        }).join('\n');
+    },
+
+    _legendItemsFromText(text) {
+        return String(text || '').split(/\r?\n/).map(line => {
+            const m = line.trim().match(/^([-o]\s+)?(#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\))\s+(.+)$/i);
+            if (!m) return null;
+            const type = m[1] ? (m[1].trim() === '-' ? 'line' : 'circle') : 'fill';
+            return { label: m[3].trim(), color: m[2], type };
+        }).filter(Boolean);
+    },
+
+    /** A colour ramp as text: colours separated by spaces, ticks as "label@position". */
+    _legendRampToText(ramp) {
+        return {
+            colors: (Array.isArray(ramp?.colors) ? ramp.colors : []).join(' '),
+            ticks: (Array.isArray(ramp?.ticks) ? ramp.ticks : []).map(t => `${t.label}@${t.at}`).join(', '),
+        };
+    },
+
+    _legendRampFromText(colors, ticks) {
+        const cols = String(colors || '').split(/[\s,;]+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c));
+        if (cols.length < 2) return null;
+        const tk = String(ticks || '').split(',').map(part => {
+            const i = part.lastIndexOf('@');
+            if (i < 1) return null;
+            const at = parseFloat(part.slice(i + 1));
+            const label = part.slice(0, i).trim();
+            return label && Number.isFinite(at) ? { label, at: Math.max(0, Math.min(100, at)) } : null;
+        }).filter(Boolean);
+        return { colors: cols, ticks: tk };
+    },
+
+    /** Read the legend fields of the properties panel into the slide. */
+    _readLegendFields(slide) {
+        const mode = document.getElementById('prop-legend-mode')?.value || 'auto';
+        const overrides = { ...(slide.style_overrides || {}) };
+        if (mode === 'auto') {
+            delete overrides.legend;
+        } else if (mode === 'none') {
+            overrides.legend = { items: [] };
+        } else {
+            const legend = {
+                title: document.getElementById('prop-legend-title')?.value.trim() || '',
+                items: this._legendItemsFromText(document.getElementById('prop-legend-items')?.value),
+            };
+            const ramp = this._legendRampFromText(
+                document.getElementById('prop-legend-ramp-colors')?.value,
+                document.getElementById('prop-legend-ramp-ticks')?.value);
+            if (ramp) legend.ramp = ramp;
+            const note = document.getElementById('prop-legend-note')?.value.trim();
+            if (note) legend.note = note;
+            overrides.legend = legend;
+        }
+        slide.style_overrides = overrides;
     },
 
     async _saveCurrentSlideProps() {
@@ -2338,6 +2561,12 @@ const StoryEditor = {
             const bmVal = (!noBasemap && basemapEl.value) ? parseInt(basemapEl.value) : null;
             updates.basemap_id = Number.isFinite(bmVal) ? bmVal : null;
             updates.map_config = { ...(updates.map_config || slide.map_config || {}), no_basemap: noBasemap };
+        }
+        if (slide._mapConfigDirty) {
+            const cfg = { ...(updates.map_config || slide.map_config || {}) };
+            if (Array.isArray(slide.map_config?.bounds)) cfg.bounds = slide.map_config.bounds;
+            else delete cfg.bounds;
+            updates.map_config = cfg;
         }
 
         // Audio config
@@ -3528,6 +3757,9 @@ const StoryEditor = {
                                 <button class="btn btn-sm btn-outline-light" onclick="StoryEditor._addCogLayer()">
                                     <i class="bi bi-file-earmark-image"></i> ${t('editor.add_cog')}
                                 </button>
+                                <button class="btn btn-sm btn-outline-light" onclick="StoryEditor._addPmtilesLayer()">
+                                    <i class="bi bi-archive"></i> ${t('editor.add_pmtiles')}
+                                </button>
                                 <button class="btn btn-sm btn-outline-light" onclick="StoryEditor._addHillshadeLayer()">
                                     <i class="bi bi-mountains"></i> ${t('layers.add_hillshade')}
                                 </button>
@@ -3918,6 +4150,37 @@ const StoryEditor = {
             const layer = await Api.createLayer({
                 name: result.name || 'COG Raster', layer_type: 'cog',
                 source_config: { url: result.url },
+            });
+            await this._addLayerToStory(layer.id);
+        } catch (err) { App.toast(err.message, 'danger'); }
+    },
+
+    async _addPmtilesLayer() {
+        const t = I18n.t.bind(I18n);
+        const result = await App.modal({
+            title: t('editor.add_pmtiles'),
+            body: `
+                <div class="mb-3"><label class="form-label">${t('editor.pmtiles_url')}</label>
+                    <input type="text" class="form-control" id="modal-pmtiles-url" placeholder="https://example.com/tiles.pmtiles"></div>
+                <div class="mb-3"><label class="form-label">${t('layers.wms_name')}</label>
+                    <input type="text" class="form-control" id="modal-pmtiles-name" placeholder="PMTiles"></div>
+                <div class="mb-3"><label class="form-label">${t('editor.pmtiles_source_layer')}</label>
+                    <input type="text" class="form-control" id="modal-pmtiles-source-layer" placeholder=""></div>
+                <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.pmtiles_hint')}</small>
+            `,
+            confirmText: t('action.confirm'),
+            onConfirm: () => ({
+                url: document.getElementById('modal-pmtiles-url')?.value.trim(),
+                name: document.getElementById('modal-pmtiles-name')?.value.trim(),
+                sourceLayer: document.getElementById('modal-pmtiles-source-layer')?.value.trim(),
+            }),
+        });
+        if (!result || !result.url) return;
+        try {
+            const source_config = { url: result.url };
+            if (result.sourceLayer) source_config.sourceLayer = result.sourceLayer;
+            const layer = await Api.createLayer({
+                name: result.name || 'PMTiles', layer_type: 'pmtiles', source_config,
             });
             await this._addLayerToStory(layer.id);
         } catch (err) { App.toast(err.message, 'danger'); }

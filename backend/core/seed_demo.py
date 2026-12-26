@@ -186,13 +186,24 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False,
     )
     story_id = res.fetchone()[0]
 
-    for position, layer_id in enumerate(key_to_id.values()):
+    # A story with many layers shows a few per slide. One that starts hidden
+    # ("visible": false in the seed) is not fetched until a slide asks for it;
+    # without that, every layer of the story loaded at once on the cover.
+    layer_defaults = {layer["key"]: layer for layer in data.get("layers", [])}
+    for position, (key, layer_id) in enumerate(key_to_id.items()):
+        seed_layer = layer_defaults.get(key, {})
         await conn.execute(
             text(
                 """INSERT INTO story_layers (story_id, layer_id, position, visible, opacity)
-                   VALUES (:sid, :lid, :pos, TRUE, 1.0) ON CONFLICT DO NOTHING"""
+                   VALUES (:sid, :lid, :pos, :visible, :opacity) ON CONFLICT DO NOTHING"""
             ),
-            {"sid": story_id, "lid": layer_id, "pos": position},
+            {
+                "sid": story_id,
+                "lid": layer_id,
+                "pos": position,
+                "visible": bool(seed_layer.get("visible", True)),
+                "opacity": float(seed_layer.get("opacity", 1.0)),
+            },
         )
 
     # Two passes over the slides: the narrative can link to a marker, but the marker
@@ -203,6 +214,14 @@ async def _seed_one(conn, data: dict, author_id: int, refresh: bool = False,
     for index, slide in enumerate(data.get("slides", [])):
         markers = slide.get("markers", [])
         basemap_id, overrides = _resolve_basemaps(slide, basemaps)
+        # A comparison can name the layers of its right-hand side: by key here,
+        # by id once stored, like the slide's own layer_visibility
+        compare = overrides.get("compare")
+        if isinstance(compare, dict) and isinstance(compare.get("layer_visibility"), dict):
+            overrides["compare"] = {
+                **compare,
+                "layer_visibility": _resolve_layer_refs(compare["layer_visibility"], key_to_id),
+            }
         res = await conn.execute(
             text(
                 """INSERT INTO slides (story_id, title, narrative, position, layout, map_center, map_zoom,

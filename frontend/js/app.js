@@ -1101,7 +1101,9 @@ const App = {
                 ADD_ATTR: ['allowfullscreen', 'frameborder', 'scrolling', 'controls', 'loading', 'allow', 'poster', 'preload', 'type'],
                 ALLOWED_TAGS: ['h1','h2','h3','h4','h5','h6','p','br','strong','b','em','i','u','s',
                     'a','ul','ol','li','blockquote','pre','code','img','table','thead','tbody',
-                    'tr','th','td','hr','span','div','figure','figcaption','sup','sub','small'],
+                    'tr','th','td','hr','span','div','figure','figcaption','sup','sub','small',
+                    // A passage the reader opens on request: method notes, sources
+                    'details','summary'],
                 ALLOWED_ATTR: ['href','src','alt','title','class','style','target','width','height',
                     'colspan','rowspan',
                     // The narrative editor writes these, and two features read them

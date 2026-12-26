@@ -280,6 +280,12 @@ const TmMap = {
                 minzoom: source_config.minzoom || 0,
                 maxzoom: source_config.maxzoom || 22,
             });
+        } else if (layer_type === 'pmtiles') {
+            const spec = this._pmtilesSource(source_config);
+            // Without the library there is no way to read the archive: leave the
+            // layer out instead of adding a source MapLibre cannot fetch
+            if (!spec) return;
+            this._map.addSource(sourceId, spec);
         } else if (layer_type === 'hillshade') {
             this._map.addSource(sourceId, {
                 type: 'raster-dem',
@@ -291,7 +297,9 @@ const TmMap = {
         }
 
         // Add layer with style
-        if (layer_type === 'wms' || layer_type === 'wmts' || layer_type === 'xyz' || layer_type === 'cog') {
+        if (layer_type === 'pmtiles' && this._pmtilesIsVector(source_config)) {
+            this._addVectorLayer(layerId, sourceId, style_config, 'vector-tiles', source_config);
+        } else if (this.RASTER_TYPES.includes(layer_type)) {
             this._map.addLayer({
                 id: layerId,
                 type: 'raster',
@@ -665,13 +673,16 @@ const TmMap = {
 
     fitBounds(bounds, padding = 50) {
         if (!this._map || !bounds) return;
-        this._map.fitBounds(bounds, { padding, duration: 1500 });
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        this._map.fitBounds(bounds, { padding, duration: still ? 0 : 1500 });
     },
 
     getState() {
         if (!this._map) return {};
         const center = this._map.getCenter();
+        const box = this._map.getBounds();
         return {
+            bounds: [box.getWest(), box.getSouth(), box.getEast(), box.getNorth()],
             center: { lng: center.lng, lat: center.lat },
             zoom: this._map.getZoom(),
             bearing: this._map.getBearing(),
@@ -773,7 +784,24 @@ const TmMap = {
     _compareContainer: null,
     _compareDragging: false,
 
-    enableCompare(basemap) {
+    /**
+     * Split the map in two with a draggable divider.
+     *
+     * The left side is the map as the slide set it up. The right side is a second
+     * map kept in step with it, showing `basemap` and, when given, `opts.layers`:
+     * the image layers (PMTiles, XYZ, WMTS, WMS, COG) to draw there. That is what
+     * lets a slide compare two dates or two products over the same background,
+     * not just two backgrounds.
+     *
+     * @param {object} basemap - background of the right side
+     * @param {object} [opts]
+     * @param {Array}  [opts.layers] - layer records ({id, layer_type, source_config, style_config, opacity})
+     * @param {string} [opts.leftLabel]
+     * @param {string} [opts.rightLabel]
+     * @param {number} [opts.startX] - where the divider starts, in pixels from the left
+     * @param {number} [opts.handleY] - height of the handle, in pixels from the top
+     */
+    enableCompare(basemap, opts = {}) {
         if (!this._map) return;
         this.disableCompare();
 
@@ -787,11 +815,26 @@ const TmMap = {
         this._compareContainer = overlay;
 
         // Set initial clip to right half
-        const midX = mapContainer.offsetWidth / 2;
+        // The divider starts in the middle of the area the slide left free of
+        // its text card, when the caller knows where that is
+        const fullW = mapContainer.offsetWidth;
+        const midX = Number.isFinite(opts.startX) ? Math.max(40, Math.min(opts.startX, fullW - 40)) : fullW / 2;
         overlay.style.clipPath = `inset(0 0 0 ${midX}px)`;
 
-        // Create second map
+        // Create second map. Its layers go into the style it is born with: nothing
+        // to wait for, and nothing lost if the slide changes before it has loaded.
         const style = this._buildStyle(basemap);
+        (opts.layers || []).forEach(l => {
+            const spec = this._rasterSourceSpec(l.layer_type, l.source_config);
+            if (!spec) return;
+            const sid = `compare-layer-${l.id}`;
+            style.sources[sid] = spec;
+            const paint = { ...(l.style_config?.paint || {}) };
+            if (paint['raster-opacity'] === undefined && l.opacity !== undefined && l.opacity !== null) {
+                paint['raster-opacity'] = Number(l.opacity);
+            }
+            style.layers.push({ id: sid, type: 'raster', source: sid, paint });
+        });
         this._compareMap = new maplibregl.Map({
             container: overlay,
             style: style,
@@ -821,11 +864,22 @@ const TmMap = {
         divider.className = 'map-compare-divider';
         divider.style.left = midX + 'px';
         divider.title = I18n?.t('viewer.compare_drag') || 'Drag to compare';
+        // Reachable and movable without a pointer
+        divider.tabIndex = 0;
+        divider.setAttribute('role', 'slider');
+        divider.setAttribute('aria-orientation', 'horizontal');
+        divider.setAttribute('aria-label', divider.title);
+        divider.setAttribute('aria-valuemin', '0');
+        divider.setAttribute('aria-valuemax', '100');
+        divider.setAttribute('aria-valuenow', '50');
 
         // Add handle icon
         const handle = document.createElement('div');
         handle.className = 'map-compare-handle';
         handle.innerHTML = '<i class="bi bi-arrows-expand"></i>';
+        // On a narrow screen the text card covers the lower half of the map, and
+        // with it a handle left at mid-height: nothing to see, nothing to touch
+        if (Number.isFinite(opts.handleY)) handle.style.top = Math.round(opts.handleY) + 'px';
         divider.appendChild(handle);
 
         mapContainer.appendChild(divider);
@@ -835,12 +889,12 @@ const TmMap = {
         const mainBasemapObj = (this._basemaps || []).find(b => b.id === this._currentBasemap || b.name === this._currentBasemap);
         const labelLeft = document.createElement('div');
         labelLeft.className = 'map-compare-label map-compare-label-left';
-        labelLeft.textContent = mainBasemapObj?.name || this._currentBasemap || I18n?.t('viewer.compare_left') || 'Base';
+        labelLeft.textContent = opts.leftLabel || mainBasemapObj?.name || this._currentBasemap || I18n?.t('viewer.compare_left') || 'Base';
         mapContainer.appendChild(labelLeft);
 
         const labelRight = document.createElement('div');
         labelRight.className = 'map-compare-label map-compare-label-right';
-        labelRight.textContent = basemap.name || I18n?.t('viewer.compare_right') || 'Compare';
+        labelRight.textContent = opts.rightLabel || basemap?.name || I18n?.t('viewer.compare_right') || 'Compare';
         mapContainer.appendChild(labelRight);
 
         this._compareLabels = [labelLeft, labelRight];
@@ -852,7 +906,25 @@ const TmMap = {
             x = Math.max(40, Math.min(x, rect.width - 40));
             divider.style.left = x + 'px';
             overlay.style.clipPath = `inset(0 0 0 ${x}px)`;
+            divider.setAttribute('aria-valuenow', String(Math.round((x / rect.width) * 100)));
         };
+
+        divider.addEventListener('keydown', (e) => {
+            const rect = mapContainer.getBoundingClientRect();
+            const now = parseFloat(divider.style.left) || rect.width / 2;
+            const step = rect.width * (e.shiftKey ? 0.2 : 0.05);
+            let next = null;
+            if (e.key === 'ArrowLeft') next = now - step;
+            else if (e.key === 'ArrowRight') next = now + step;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = rect.width;
+            if (next === null) return;
+            e.preventDefault();
+            // The same keys turn the pages of the story: here they move the divider
+            e.stopPropagation();
+            onMove(rect.left + next);
+        });
+        this._compareMoveTo = onMove;
 
         const onMouseMove = (e) => { if (this._compareDragging) { e.preventDefault(); onMove(e.clientX); } };
         const onTouchMove = (e) => { if (this._compareDragging && e.touches.length) onMove(e.touches[0].clientX); };
@@ -869,7 +941,24 @@ const TmMap = {
         this._compareListeners = { onMouseMove, onTouchMove, onEnd };
     },
 
+    /**
+     * Whether a point of the screen is on the divider, give or take a fingertip.
+     * The viewer asks before taking a touch for itself: on a touch screen the
+     * narrative layer lies over the map and receives every gesture first.
+     */
+    compareHit(clientX, clientY) {
+        if (!this._compareDivider) return false;
+        const r = this._compareDivider.getBoundingClientRect();
+        return Math.abs(clientX - (r.left + r.width / 2)) <= 28 && clientY >= r.top && clientY <= r.bottom;
+    },
+
+    /** Move the divider to a horizontal position of the screen. */
+    compareMoveTo(clientX) {
+        if (this._compareMoveTo) this._compareMoveTo(clientX);
+    },
+
     disableCompare() {
+        this._compareMoveTo = null;
         if (this._compareMap) {
             if (this._syncCompareMap) {
                 this._map?.off('move', this._syncCompareMap);
@@ -898,6 +987,83 @@ const TmMap = {
             this._compareListeners = null;
         }
         this._compareDragging = false;
+    },
+
+    // ── PMTiles ──────────────────────────
+    /** Layer types drawn as images: no symbols, no legend, one opacity. */
+    RASTER_TYPES: ['wms', 'wmts', 'xyz', 'cog', 'pmtiles'],
+
+    /**
+     * A PMTiles archive is one file holding a whole pyramid of tiles, read a few
+     * kilobytes at a time with HTTP Range requests. Any static host that honours
+     * Range can serve it: no tile server, no folder of thousands of files.
+     */
+    _registerPmtilesProtocol() {
+        if (this._pmtilesProtocolRegistered) return true;
+        if (typeof pmtiles === 'undefined' || typeof maplibregl === 'undefined') return false;
+        const protocol = new pmtiles.Protocol();
+        // An archive holds only the tiles that have something in them. For one
+        // that is not there the library answers with no data at all, and MapLibre
+        // then keeps that tile "loading" for ever: the layer draws, but the map
+        // never reports itself idle. A transparent pixel settles it.
+        const empty = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYGBgAAAABQABeqhXUAAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+        maplibregl.addProtocol('pmtiles', async (params, abortController) => {
+            const out = await protocol.tile(params, abortController);
+            if (params?.type !== 'json' && out && (out.data === null || out.data === undefined)) {
+                return { ...out, data: empty.slice().buffer };
+            }
+            return out;
+        });
+        this._pmtilesProtocolRegistered = true;
+        return true;
+    },
+
+    /** An archive of vector tiles names the layer inside it; one of images does not. */
+    _pmtilesIsVector(source_config) {
+        return !!(source_config && source_config.sourceLayer);
+    },
+
+    /**
+     * The MapLibre source for a PMTiles layer, or null when the library is missing.
+     * Zoom range and bounds come from the archive's own header, so MapLibre never
+     * asks for a tile the file does not hold.
+     */
+    _pmtilesSource(source_config) {
+        if (!source_config?.url || !this._registerPmtilesProtocol()) return null;
+        // The protocol fetches from a worker-independent context, but a root path
+        // ("/img/...") still has to become a full address first
+        let url = String(source_config.url);
+        try { url = new URL(url, window.location.href).href; } catch { /* keep as written */ }
+        const spec = {
+            type: this._pmtilesIsVector(source_config) ? 'vector' : 'raster',
+            url: `pmtiles://${url}`,
+        };
+        if (spec.type === 'raster') spec.tileSize = Number(source_config.tileSize) || 512;
+        if (source_config.attribution) spec.attribution = String(source_config.attribution);
+        return spec;
+    },
+
+    /**
+     * Source for a layer that is an image, for a map other than the main one
+     * (the right-hand side of a comparison). Null for anything else.
+     */
+    _rasterSourceSpec(layer_type, source_config) {
+        const cfg = source_config || {};
+        if (layer_type === 'pmtiles') return this._pmtilesIsVector(cfg) ? null : this._pmtilesSource(cfg);
+        if (layer_type === 'wms') return { type: 'raster', tiles: [this._buildWmsUrl(cfg.url, cfg)], tileSize: 256 };
+        if (layer_type === 'wmts' || layer_type === 'xyz') {
+            return {
+                type: 'raster',
+                tiles: [cfg.url],
+                tileSize: cfg.tileSize || 256,
+                ...(Number(cfg.maxzoom) > 0 ? { maxzoom: Number(cfg.maxzoom) } : {}),
+            };
+        }
+        if (layer_type === 'cog') {
+            this._registerCogProtocol();
+            return { type: 'raster', tiles: [`cog://${cfg.url}`], tileSize: 256, minzoom: cfg.minzoom || 0, maxzoom: cfg.maxzoom || 22 };
+        }
+        return null;
     },
 
     // ── COG (Cloud Optimized GeoTIFF) Protocol ──

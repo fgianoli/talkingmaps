@@ -974,6 +974,40 @@
 }
 .legend-item-class { padding: 2px 0 2px 2px; }
 
+/* A legend written for the slide: a colour ramp with its ticks, and a note */
+.legend-ramp { margin: 2px 0 8px; min-width: 190px; }
+.legend-ramp-bar {
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.1);
+}
+.legend-ramp-ticks {
+    position: relative;
+    height: 16px;
+    margin: 3px 12px 0;
+}
+.legend-ramp-tick {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #475569;
+    font-size: 11px;
+}
+.legend-note {
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.35;
+    margin-top: 6px;
+}
+
+/* With the text card on the left the legend moves just past it, instead of
+   sliding under a card tall enough to reach the bottom of the map */
+@media (min-width: 769px) {
+    .viewer-legend[data-layout="side-left"] {
+        left: calc(min(420px, 40vw) + 44px);
+    }
+}
+
 /* On a phone the legend would sit on top of the text card docked at the bottom */
 @media (max-width: 768px) {
     .viewer-legend {
