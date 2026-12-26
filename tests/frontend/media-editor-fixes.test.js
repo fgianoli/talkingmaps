@@ -26,6 +26,7 @@ window.PotreeViewer = noop({}); window.UndoStack = noop({}); window.StoryViewer 
 window.DOMPurify = { sanitize: (x) => String(x ?? '') };
 window.bootstrap = { Modal: class { constructor(){} show(){} hide(){} static getInstance(){ return null; } } };
 window.__copied = null;
+window.isSecureContext = true;   // as on HTTPS, where the clipboard API exists
 Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; } }, configurable: true });
 window.Api = noop({
     getUser: () => ({ id: 1 }),

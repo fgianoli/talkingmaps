@@ -241,11 +241,7 @@ const Dashboard = {
 
     _shareStory(token) {
         const url = `${window.location.origin}?share=${token}`;
-        navigator.clipboard.writeText(url).then(() => {
-            App.toast(I18n.t('story.share_copied'), 'success');
-        }).catch(() => {
-            App.prompt(I18n.t('copy_link'), url, { title: I18n.t('action.share') });
-        });
+        App.copyLink(url, I18n.t('story.share_copied'));
     },
 
     async _exportStory(id) {

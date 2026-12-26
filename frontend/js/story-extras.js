@@ -249,8 +249,10 @@ const StoryExtras = {
                 showState();
 
                 byId('extras-social-copy').addEventListener('click', () => {
-                    navigator.clipboard?.writeText(byId('extras-social-url').value);
-                    App.toast(t('editor.share_copied'), 'success');
+                    App.copyText(byId('extras-social-url').value).then((ok) => {
+                        if (ok) App.toast(t('editor.share_copied'), 'success');
+                        else byId('extras-social-url').select();
+                    });
                 });
 
                 byId('extras-password-save').addEventListener('click', async () => {

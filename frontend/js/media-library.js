@@ -192,8 +192,10 @@ const MediaLibrary = {
         const copyBtn = document.getElementById('media-copy-url');
         if (copyBtn) {
             copyBtn.addEventListener('click', () => {
-                navigator.clipboard?.writeText(copyBtn.dataset.url);
-                App.toast(t('media.url_copied'), 'success');
+                App.copyText(copyBtn.dataset.url).then((ok) => {
+                    if (ok) App.toast(t('media.url_copied'), 'success');
+                    else App.prompt(t('action.copy_url'), copyBtn.dataset.url);
+                });
             });
         }
 

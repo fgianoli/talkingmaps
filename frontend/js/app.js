@@ -458,6 +458,11 @@ const App = {
                 this.showLanding();
             }
             StoryViewer.destroy();
+            // Left in place, the address kept the same story from opening again:
+            // setting an unchanged hash raises no hashchange
+            if (window.location.hash.startsWith('#/view/')) {
+                window.history.replaceState({}, '', window.location.pathname + window.location.search);
+            }
         });
     },
 
@@ -1041,6 +1046,49 @@ const App = {
     },
 
     // ── Toast ────────────────────────────
+    /**
+     * Copy text to the clipboard and say whether it worked. navigator.clipboard
+     * exists only on HTTPS and localhost, and can refuse even there, so a
+     * selected off-screen field is the fallback.
+     */
+    async copyText(text) {
+        const value = String(text ?? '');
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(value);
+                return true;
+            }
+        } catch { /* fall through to the field */ }
+        const field = document.createElement('textarea');
+        field.value = value;
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0';
+        // Inside an open dialog the focus is trapped there, so the field goes in it
+        const host = document.querySelector('.modal.show .modal-body') || document.body;
+        host.appendChild(field);
+        const before = document.activeElement;
+        let done = false;
+        try {
+            field.focus();
+            field.select();
+            field.setSelectionRange(0, value.length);
+            done = document.execCommand('copy');
+        } catch { done = false; }
+        field.remove();
+        try { before?.focus?.({ preventScroll: true }); } catch { /* nothing to restore */ }
+        return done;
+    },
+
+    /** Copy a link, and when the browser will not, show it to be copied by hand. */
+    async copyLink(url, message) {
+        if (await this.copyText(url)) {
+            this.toast(message || I18n.t('editor.share_copied'), 'success');
+            return true;
+        }
+        this.prompt(I18n.t('action.copy_url'), url, { title: I18n.t('action.share') });
+        return false;
+    },
+
     toast(message, type = 'info') {
         const container = document.getElementById('toast-container');
         const id = 'toast-' + Date.now();

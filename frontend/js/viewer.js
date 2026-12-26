@@ -133,9 +133,7 @@ const StoryViewer = {
         // Share button
         document.getElementById('viewer-share-btn').onclick = () => {
             const url = window.location.origin + window.location.pathname + '#/view/' + data.story.id;
-            const embed = `<iframe src="${url}" width="100%" height="600" frameborder="0" allow="fullscreen" style="border:none"></iframe>`;
-            navigator.clipboard?.writeText(url);
-            App.toast(I18n.t('editor.share_copied') || 'Link copied!', 'success');
+            App.copyLink(url);
         };
 
         // Print button
@@ -1528,17 +1526,25 @@ const StoryViewer = {
 
     _autoHideToolbar() {
         const toolbar = document.getElementById('viewer-toolbar');
-        toolbar.classList.remove('hidden');
-        clearTimeout(this._toolbarTimer);
-        this._toolbarTimer = setTimeout(() => {
-            toolbar.classList.add('hidden');
-        }, 4000);
-
-        document.getElementById('story-viewer').onmousemove = () => {
-            toolbar.classList.remove('hidden');
+        const viewer = document.getElementById('story-viewer');
+        // Never under the pointer, nor while someone types in it or walks it by keyboard
+        const inUse = () => toolbar.matches(':hover') || !!toolbar.querySelector(':focus-visible');
+        const arm = () => {
             clearTimeout(this._toolbarTimer);
-            this._toolbarTimer = setTimeout(() => toolbar.classList.add('hidden'), 4000);
+            this._toolbarTimer = setTimeout(() => {
+                if (inUse()) arm();
+                else toolbar.classList.add('hidden');
+            }, 4000);
         };
+        const wake = () => { toolbar.classList.remove('hidden'); arm(); };
+        wake();
+        // A phone has no pointer to move: a touch or a key brings the toolbar back too
+        viewer.onmousemove = wake;
+        if (this._toolbarWake) {
+            ['touchstart', 'keydown', 'focusin'].forEach(n => viewer.removeEventListener(n, this._toolbarWake));
+        }
+        this._toolbarWake = wake;
+        ['touchstart', 'keydown', 'focusin'].forEach(n => viewer.addEventListener(n, wake, { passive: true }));
     },
 
     /**

@@ -328,7 +328,7 @@ const StoryEditor = {
                             <label class="form-label"><i class="bi bi-link-45deg"></i> ${t('editor.share_link')}</label>
                             <div class="input-group">
                                 <input type="text" class="form-control" id="share-url" value="${viewUrl}" readonly>
-                                <button class="btn btn-outline-primary" onclick="navigator.clipboard.writeText(document.getElementById('share-url').value);this.innerHTML='<i class=\\'bi bi-check\\'></i>'">
+                                <button class="btn btn-outline-primary" onclick="App.copyText(document.getElementById('share-url').value).then(ok => { if (ok) this.innerHTML='<i class=\\'bi bi-check\\'></i>'; })">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
                             </div>
@@ -338,7 +338,7 @@ const StoryEditor = {
                             <small class="text-muted d-block mb-2">${t('editor.embed_desc')}</small>
                             <div class="input-group">
                                 <textarea class="form-control" id="share-embed" rows="3" readonly style="font-family:monospace;font-size:11px">${App.escHtml(embedCode)}</textarea>
-                                <button class="btn btn-outline-primary" onclick="navigator.clipboard.writeText(document.getElementById('share-embed').value);this.innerHTML='<i class=\\'bi bi-check\\'></i>'" style="align-self:stretch">
+                                <button class="btn btn-outline-primary" onclick="App.copyText(document.getElementById('share-embed').value).then(ok => { if (ok) this.innerHTML='<i class=\\'bi bi-check\\'></i>'; })" style="align-self:stretch">
                                     <i class="bi bi-clipboard"></i> ${t('editor.embed_copy')}
                                 </button>
                             </div>
@@ -5769,7 +5769,7 @@ const StoryEditor = {
                         </div>
                         <label class="form-label mt-3">${t('editor.embed_code')}</label>
                         <textarea class="form-control" id="embed-code-output" rows="4" readonly style="font-family:monospace;font-size:12px"></textarea>
-                        <button class="btn btn-sm btn-outline-primary mt-2 w-100" onclick="navigator.clipboard?.writeText(document.getElementById('embed-code-output')?.value);App.toast('Copied!','success')">
+                        <button class="btn btn-sm btn-outline-primary mt-2 w-100" onclick="App.copyText(document.getElementById('embed-code-output')?.value).then(ok => { if (ok) App.toast(I18n.t('editor.share_copied'),'success'); })">
                             <i class="bi bi-clipboard"></i> ${t('editor.embed_copy')}
                         </button>
                     </div>
