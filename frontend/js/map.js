@@ -136,7 +136,12 @@ const TmMap = {
         const base = String(baseUrl || '');
         const joiner = base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?';
         const target = base + joiner + params.toString() + '&BBOX=';
-        return `/api/wms-proxy/tile?url=${encodeURIComponent(target)}{bbox-epsg-3857}`;
+        return this._apiUrl(`/api/wms-proxy/tile?url=${encodeURIComponent(target)}`) + '{bbox-epsg-3857}';
+    },
+
+    /** An API route, sent to the exporting installation inside a static package. */
+    _apiUrl(path) {
+        return (typeof App !== 'undefined' && App.apiUrl) ? App.apiUrl(path) : path;
     },
 
     /** Identify a basemap so repeated requests for the same one can be skipped. */
@@ -250,7 +255,7 @@ const TmMap = {
             });
         } else if (layer_type === 'wfs') {
             // WFS: fetch features via proxy, use as GeoJSON
-            const proxyUrl = `/api/wfs-proxy/features?url=${encodeURIComponent(source_config.url)}&type_name=${encodeURIComponent(source_config.typeName || '')}&max_features=${source_config.maxFeatures || 1000}`;
+            const proxyUrl = this._apiUrl(`/api/wfs-proxy/features?url=${encodeURIComponent(source_config.url)}&type_name=${encodeURIComponent(source_config.typeName || '')}&max_features=${source_config.maxFeatures || 1000}`);
             this._map.addSource(sourceId, {
                 type: 'geojson',
                 data: proxyUrl,
@@ -531,7 +536,9 @@ const TmMap = {
                 box-shadow:0 2px 8px rgba(0,0,0,0.4);cursor:pointer;
                 display:flex;align-items:center;justify-content:center;${rotation}
             `;
-            el.innerHTML = `<i class="bi bi-${icon}" style="color:white;font-size:${Math.round(size * 0.45)}px;${iconRotation}"></i>`;
+            // The icon name comes from the story and lands in a class attribute
+            const iconName = String(icon || '').replace(/[^a-z0-9-]/gi, '') || 'geo-alt-fill';
+            el.innerHTML = `<i class="bi bi-${iconName}" style="color:white;font-size:${Math.round(size * 0.45)}px;${iconRotation}"></i>`;
 
             // Click to edit in editor mode
             if (onClickCb) {

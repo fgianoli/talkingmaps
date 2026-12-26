@@ -1,3 +1,4 @@
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -9,6 +10,7 @@ from core.database import engine, engine_system
 from core.security import hash_password
 from core.migrate import run_migrations, SYSTEM_MIGRATIONS_DIR
 from core.seed_demo import seed_demo_stories
+from core.scheduler import run_forever as run_scheduler
 from routers import auth, stories, slides, media, layers, basemaps, wms_proxy, wfs_proxy, services, users, symbology, ckan, upload3d, settings as settings_router, ai as ai_router, oauth, geodata, contributions, cdse as cdse_router
 
 
@@ -79,7 +81,10 @@ async def lifespan(app: FastAPI):
                 print(f"[INIT] DEMO SEED FAILED {filename}: {err}")
         except Exception as e:
             print(f"[INIT] Demo seed error: {e}")
+    # Scheduled publishing (story settings publish_at / unpublish_at)
+    scheduler = asyncio.create_task(run_scheduler(engine))
     yield
+    scheduler.cancel()
     await engine.dispose()
     await engine_system.dispose()
 

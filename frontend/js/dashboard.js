@@ -115,6 +115,20 @@ const Dashboard = {
         // Titles are looked up by id rather than interpolated into an inline handler:
         // HTML escaping cannot protect a JS string context inside onclick="..."
         this._storyTitles = Object.fromEntries(stories.map(s => [s.id, s.title || '']));
+        // The fields below are written into attributes and inline handlers, where
+        // escaping text is not enough. Each is cut down to the few values it can
+        // legitimately hold before any card is built: a cover address with a
+        // quote in it used to become markup in every visitor's dashboard.
+        const safeCover = u => (/^(https?:\/\/|\/(?!\/)|img\/|uploads\/)[^\s"'<>()\\]*$/i.test(u || '') ? u : '');
+        stories = stories.map(s => ({
+            ...s,
+            id: parseInt(s.id, 10),
+            cover_image: safeCover(s.cover_image),
+            status: ['draft', 'published', 'archived'].includes(s.status) ? s.status : 'draft',
+            visibility: ['private', 'public', 'unlisted'].includes(s.visibility) ? s.visibility : 'private',
+            share_token: /^[A-Za-z0-9-]{1,64}$/.test(s.share_token || '') ? s.share_token : '',
+            view_count: s.view_count === undefined ? undefined : (parseInt(s.view_count, 10) || 0),
+        }));
         return stories.map(s => {
             const isCollab = s.collab_role && s.author_id !== currentUserId;
             const isCollabEditor = isCollab && s.collab_role === 'editor';
@@ -133,7 +147,7 @@ const Dashboard = {
                     <p>${App.escHtml(s.description || t('story.no_desc'))}</p>
                 </div>
                 <div class="tm-card-footer">
-                    <span>${s.author_name || ''} · ${App.formatDate(s.updated_at)}${s.view_count !== undefined ? ` · <i class="bi bi-eye"></i> ${s.view_count}` : ''}</span>
+                    <span>${App.escHtml(s.author_name || '')} · ${App.formatDate(s.updated_at)}${s.view_count !== undefined ? ` · <i class="bi bi-eye"></i> ${s.view_count}` : ''}</span>
                     <div>
                         <button class="btn btn-sm btn-outline-light" onclick="Dashboard._viewStory(${s.id})" title="${t('action.view')}">
                             <i class="bi bi-eye"></i>
@@ -168,8 +182,8 @@ const Dashboard = {
 
     async _viewStory(id) {
         try {
-            const data = await Api.getStoryFull(id);
-            StoryViewer.load(data);
+            const data = await App._withStoryPassword(id, () => Api.getStoryFull(id));
+            if (data) StoryViewer.load(data);
         } catch (err) {
             App.toast(err.message, 'danger');
         }
@@ -282,7 +296,7 @@ const Dashboard = {
                         <div class="layer-card">
                             <div class="d-flex justify-content-between align-items-start mb-2">
                                 <h4>${App.escHtml(l.name)}</h4>
-                                <span class="layer-type-badge">${l.layer_type}</span>
+                                <span class="layer-type-badge">${App.escHtml(l.layer_type)}</span>
                             </div>
                             <p class="text-muted" style="font-size:13px;margin:0">${App.escHtml(l.description || t('story.no_desc'))}</p>
                             <div class="d-flex justify-content-between align-items-center mt-2">
@@ -488,7 +502,7 @@ const Dashboard = {
                         <div class="basemap-card ${b.active ? '' : 'inactive'}">
                             <div class="d-flex justify-content-between align-items-start">
                                 <h4>${App.escHtml(b.name)}</h4>
-                                <span class="basemap-type">${b.type}</span>
+                                <span class="basemap-type">${App.escHtml(b.type)}</span>
                             </div>
                             <div class="basemap-url">${App.escHtml(b.url)}</div>
                             <div class="d-flex justify-content-between align-items-center mt-2">
@@ -856,7 +870,7 @@ const Dashboard = {
                 if (App.user) App.user.avatar = result.avatar;
                 const avatarDiv = document.getElementById('account-avatar');
                 if (avatarDiv) {
-                    avatarDiv.innerHTML = `<img src="${result.avatar}" style="width:100%;height:100%;object-fit:cover" alt="avatar">`;
+                    avatarDiv.innerHTML = `<img src="${App.escHtml(result.avatar)}" style="width:100%;height:100%;object-fit:cover" alt="avatar">`;
                 }
                 App.toast(I18n.t('account.profile_saved'), 'success');
             } catch (err) {
@@ -873,7 +887,10 @@ const Dashboard = {
         if (!current || !newPw) return App.toast('Fill in all fields', 'warning');
         if (newPw !== confirm) return App.toast('Passwords do not match', 'warning');
         try {
-            await Api.changePassword(current, newPw);
+            const changed = await Api.changePassword(current, newPw);
+            // Every other session of this account has just been closed; this one
+            // carries on with the token that came back
+            if (changed && changed.access_token) Api.setSession(changed.access_token, Api.getUser());
             App.toast(I18n.t('account.ai_saved'), 'success');
             document.getElementById('pw-current').value = '';
             document.getElementById('pw-new').value = '';
@@ -1019,7 +1036,7 @@ const Dashboard = {
                     <button class="btn btn-sm btn-outline-secondary" id="mod-back">
                         <i class="bi bi-arrow-left"></i>
                     </button>
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> ${I18n.t('contrib.moderation')} — ${DOMPurify.sanitize(storyTitle)}</h5>
+                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> ${I18n.t('contrib.moderation')} — ${App.escHtml(storyTitle)}</h5>
                 </div>
                 <div class="btn-group btn-group-sm mb-3" id="mod-filters">
                     <button class="btn btn-outline-primary active" data-status="">${I18n.t('dash.all')}</button>
@@ -1051,20 +1068,20 @@ const Dashboard = {
                     <div class="moderation-item" data-id="${c.id}">
                         <div class="mod-item-header">
                             <span class="badge bg-${c.status === 'approved' ? 'success' : c.status === 'rejected' ? 'danger' : 'warning'}">${I18n.t('contrib.status_' + c.status)}</span>
-                            <strong>${DOMPurify.sanitize(c.title)}</strong>
-                            ${c.category ? `<span class="badge bg-secondary">${DOMPurify.sanitize(c.category)}</span>` : ''}
+                            <strong>${App.escHtml(c.title)}</strong>
+                            ${c.category ? `<span class="badge bg-secondary">${App.escHtml(c.category)}</span>` : ''}
                         </div>
                         <div class="mod-item-body">
                             <div class="mod-item-info">
                                 <small class="text-muted">
-                                    <i class="bi bi-person"></i> ${DOMPurify.sanitize(c.author_display_name || c.author_name || '—')}
+                                    <i class="bi bi-person"></i> ${App.escHtml(c.author_display_name || c.author_name || '—')}
                                     &nbsp;|&nbsp;
                                     <i class="bi bi-geo-alt"></i> ${c.lat?.toFixed(4)}, ${c.lng?.toFixed(4)}
                                     &nbsp;|&nbsp;
                                     <i class="bi bi-clock"></i> ${new Date(c.created_at).toLocaleString()}
                                 </small>
-                                ${c.description ? `<p class="mb-1 small">${DOMPurify.sanitize(c.description)}</p>` : ''}
-                                ${c.admin_note ? `<div class="small text-info"><i class="bi bi-chat-dots"></i> ${DOMPurify.sanitize(c.admin_note)}</div>` : ''}
+                                ${c.description ? `<p class="mb-1 small">${App.escHtml(c.description)}</p>` : ''}
+                                ${c.admin_note ? `<div class="small text-info"><i class="bi bi-chat-dots"></i> ${App.escHtml(c.admin_note)}</div>` : ''}
                             </div>
                             ${c.media_url ? `<div class="mod-item-media">
                                 ${c.media_type === 'image' ? `<img src="${App.escHtml(c.thumbnail_url || c.media_url)}" alt="" class="mod-media-open" data-media-url="${App.escHtml(c.media_url)}">` :
@@ -1113,7 +1130,7 @@ const Dashboard = {
                     };
                 });
             } catch (err) {
-                document.getElementById('mod-list').innerHTML = `<div class="text-danger">${err.message}</div>`;
+                document.getElementById('mod-list').innerHTML = `<div class="text-danger">${App.escHtml(err.message)}</div>`;
             }
         };
 

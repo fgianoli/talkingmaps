@@ -2,14 +2,16 @@ import json
 import hashlib
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db, get_system_db
-from core.security import get_current_user, get_current_user_optional, require_editor
+from core.security import (
+    get_current_user, get_current_user_optional, require_editor, hash_password, verify_password,
+)
 from core.story_copy import insert_slide, insert_markers, relink_markers, remap_layer_refs
 from fastapi.encoders import jsonable_encoder
 
@@ -41,15 +43,45 @@ async def _check_story_access(db: AsyncSession, system_db: AsyncSession, story_i
     return collab_role
 
 
-async def _can_read_story(db: AsyncSession, story: dict, user: dict | None) -> bool:
-    """Whether a caller may read a story in full.
+STORY_STATUSES = ("draft", "published", "archived")
+STORY_VISIBILITIES = ("private", "public", "unlisted")
 
-    Published public/unlisted stories are readable by anyone; anything else only by
-    its author, its collaborators, or an admin. Callers should answer a failure with
-    404 rather than 403, so the endpoint does not confirm that the story exists.
+# Keys of story.settings that only the server writes, and that never leave it
+_SERVER_ONLY_SETTINGS = ("password_hash",)
+# Timestamps the scheduler acts on (see core/scheduler.py)
+_SCHEDULE_KEYS = ("publish_at", "unpublish_at")
+
+
+def _settings_of(story: dict) -> dict:
+    settings = story.get("settings") or {}
+    if isinstance(settings, str):
+        try:
+            settings = json.loads(settings)
+        except ValueError:
+            settings = {}
+    return settings if isinstance(settings, dict) else {}
+
+
+def _present(story, member: bool = False) -> dict:
+    """A story row as it may be sent to a client.
+
+    The password hash stays on the server; what a reader learns is that there is
+    one. The share token is the key to the story's private link, so only the
+    people working on the story get it back.
     """
-    if story.get("status") == "published" and story.get("visibility") in ("public", "unlisted"):
-        return True
+    out = dict(story)
+    settings = dict(_settings_of(out))
+    out["password_protected"] = bool(settings.get("password_hash"))
+    for key in _SERVER_ONLY_SETTINGS:
+        settings.pop(key, None)
+    out["settings"] = settings
+    if not member:
+        out.pop("share_token", None)
+    return out
+
+
+async def _is_member(db: AsyncSession, story: dict, user: dict | None) -> bool:
+    """Author, collaborator or administrator: the people who work on a story."""
     if not user:
         return False
     if user["role"] == "admin" or story.get("author_id") == user["id"]:
@@ -59,6 +91,93 @@ async def _can_read_story(db: AsyncSession, story: dict, user: dict | None) -> b
         {"sid": story["id"], "uid": user["id"]},
     )
     return collab.fetchone() is not None
+
+
+async def _authorize_read(
+    db: AsyncSession, story: dict, user: dict | None,
+    share: str | None = None, password: str | None = None,
+) -> bool:
+    """Let a caller read a story in full, or raise. Returns whether they are a member.
+
+    Members always read. Everyone else needs the story to be published and either
+    public/unlisted or opened through its share link, and then its password if it
+    has one. "Not allowed" is a 404, so the answer does not confirm the story
+    exists; a missing or wrong password is a 403 the viewer turns into a prompt.
+    """
+    import hmac
+
+    if await _is_member(db, story, user):
+        return True
+    published = story.get("status") == "published"
+    listed = published and story.get("visibility") in ("public", "unlisted")
+    token = story.get("share_token") or ""
+    shared = published and bool(share) and bool(token) and hmac.compare_digest(str(share), str(token))
+    if not (listed or shared):
+        raise HTTPException(status_code=404, detail="Storia non trovata")
+    pw_hash = _settings_of(story).get("password_hash")
+    if pw_hash:
+        if not password:
+            raise HTTPException(status_code=403, detail="password_required")
+        try:
+            ok = verify_password(password[:200], pw_hash)
+        except ValueError:
+            ok = False
+        if not ok:
+            raise HTTPException(status_code=403, detail="password_wrong")
+    return False
+
+
+def _clean_settings(incoming: dict | None, current: dict | None = None) -> dict:
+    """story.settings as a client may set it.
+
+    Server-only keys cannot be written from outside and are carried over from the
+    stored value. Schedule timestamps must be real ones: the scheduler would
+    otherwise trip over them every minute.
+    """
+    settings = dict(incoming or {})
+    for key in _SERVER_ONLY_SETTINGS:
+        settings.pop(key, None)
+        if current and current.get(key):
+            settings[key] = current[key]
+    for key in _SCHEDULE_KEYS:
+        value = settings.get(key)
+        if value in (None, ""):
+            settings.pop(key, None)
+            continue
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Data non valida per {key}")
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        settings[key] = parsed.astimezone(timezone.utc).isoformat()
+    domains = settings.get("embed_domains")
+    if domains is not None:
+        if not isinstance(domains, list):
+            raise HTTPException(status_code=400, detail="embed_domains deve essere un elenco")
+        cleaned = []
+        for d in domains[:50]:
+            d = str(d).strip().lower()
+            d = re.sub(r"^[a-z]+://", "", d).split("/")[0]
+            if re.fullmatch(r"(\*\.)?[a-z0-9.-]{1,253}(:\d{1,5})?", d):
+                cleaned.append(d)
+        settings["embed_domains"] = cleaned
+    return settings
+
+
+def _clean_cover(value: str | None) -> str | None:
+    """A cover image address: a path on this site or an http(s) URL, nothing else."""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return ""
+    if len(value) > 500 or re.search(r"[\s\"'<>()\\]", value):
+        raise HTTPException(status_code=400, detail="Indirizzo della copertina non valido")
+    if not (value.startswith("/") and not value.startswith("//")) and not re.match(r"^https?://", value, re.I) \
+            and not re.match(r"^(img|uploads)/", value):
+        raise HTTPException(status_code=400, detail="Indirizzo della copertina non valido")
+    return value
 
 
 def _hash_ip(ip: str | None) -> str | None:
@@ -130,7 +249,13 @@ async def list_stories(
                ORDER BY s.updated_at DESC"""
         params = {"uid": user["id"]}
     result = await db.execute(text(q), params)
-    return [dict(r) for r in result.mappings().all()]
+    # Everything listed here is the caller's own, shared with them, or (for a
+    # read-only account) public; only the first two get the share token back.
+    rows = [dict(r) for r in result.mappings().all()]
+    return [
+        _present(r, member=user["role"] == "admin" or r.get("author_id") == user["id"] or bool(r.get("collab_role")))
+        for r in rows
+    ]
 
 
 @router.get("/public")
@@ -138,12 +263,21 @@ async def list_public_stories(db: AsyncSession = Depends(get_db)):
     """Public endpoint: no auth needed."""
     result = await db.execute(text(
         """SELECT s.id, s.slug, s.title, s.description, s.cover_image, s.theme,
-                  s.author_id, s.created_at, s.updated_at
+                  s.author_id, s.created_at, s.updated_at,
+                  (COALESCE(s.settings->>'password_hash', '') <> '') AS password_protected
            FROM stories s
            WHERE s.status = 'published' AND s.visibility = 'public'
            ORDER BY s.updated_at DESC"""
     ))
     return [dict(r) for r in result.mappings().all()]
+
+
+def _import_cover(value) -> str | None:
+    """The cover of an imported story, dropped rather than refused if it is not an address."""
+    try:
+        return _clean_cover(value if isinstance(value, str) else None) or None
+    except HTTPException:
+        return None
 
 
 @router.post("/import")
@@ -171,10 +305,10 @@ async def import_story(user: dict = Depends(require_editor), db: AsyncSession = 
         "VALUES (:slug, :title, :desc, :cover, :uid, 'draft', 'private', CAST(:theme AS jsonb), CAST(:settings AS jsonb)) RETURNING id"
     ), {
         "slug": slug, "title": title,
-        "desc": story_data.get("description") or "", "cover": story_data.get("cover_image") or None,
+        "desc": str(story_data.get("description") or ""), "cover": _import_cover(story_data.get("cover_image")),
         "uid": user["id"],
-        "theme": json_module.dumps(story_data.get("theme") or {}),
-        "settings": json_module.dumps(story_data.get("settings") or {}),
+        "theme": json_module.dumps(story_data.get("theme") if isinstance(story_data.get("theme"), dict) else {}),
+        "settings": json_module.dumps(_clean_settings(story_data.get("settings") if isinstance(story_data.get("settings"), dict) else {})),
     })
     story_id = result.fetchone()[0]
 
@@ -248,7 +382,11 @@ async def get_shared_story(token: str, request: Request, db: AsyncSession = Depe
         # A failed insert leaves the session dirty; without a rollback every later
         # statement in this request fails too.
         await db.rollback()
-    return dict(story)
+    shown = _present(story)
+    if shown["password_protected"]:
+        # Enough to ask for the password, and nothing more until it is given
+        return {"id": shown["id"], "title": shown["title"], "password_protected": True}
+    return shown
 
 
 @router.get("/{story_id}/embed")
@@ -260,6 +398,8 @@ async def get_story_embed(story_id: int, request: Request, db: AsyncSession = De
     story = story_r.mappings().fetchone()
     if not story:
         raise HTTPException(status_code=404, detail="Storia non trovata o non pubblica")
+    # An embed is an anonymous read: the password applies to it like to any other
+    await _authorize_read(db, dict(story), None, password=request.headers.get("x-story-password"))
 
     # Record view
     try:
@@ -310,14 +450,9 @@ async def get_story_embed(story_id: int, request: Request, db: AsyncSession = De
     except Exception:
         await system_db.rollback()
 
-    story_dict = dict(story)
-    settings = story_dict.get("settings") or {}
-    if isinstance(settings, str):
-        import json
-        settings = json.loads(settings)
+    story_dict = _present(story)
     if cesium_token:
-        settings["cesium_ion_token"] = cesium_token
-    story_dict["settings"] = settings
+        story_dict["settings"]["cesium_ion_token"] = cesium_token
 
     return {
         "story": story_dict,
@@ -331,6 +466,8 @@ async def get_story_embed(story_id: int, request: Request, db: AsyncSession = De
 @router.get("/{story_id}")
 async def get_story(
     story_id: int,
+    request: Request,
+    share: str | None = None,
     db: AsyncSession = Depends(get_db),
     user: dict | None = Depends(get_current_user_optional),
 ):
@@ -341,14 +478,16 @@ async def get_story(
     if not story:
         raise HTTPException(status_code=404, detail="Storia non trovata")
     story = dict(story)
-    if not await _can_read_story(db, story, user):
-        raise HTTPException(status_code=404, detail="Storia non trovata")
-    return story
+    is_member = await _authorize_read(db, story, user, share, request.headers.get("x-story-password"))
+    return _present(story, member=is_member)
 
 
 @router.post("/")
 async def create_story(req: StoryCreate, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
-    slug = slugify(req.title) or "untitled"
+    if (req.visibility or "private") not in STORY_VISIBILITIES:
+        raise HTTPException(status_code=400, detail="Visibilità non valida")
+    req.settings = _clean_settings(req.settings)
+    slug = (slugify(req.title) or "untitled")[:200]
     # Ensure unique slug
     existing = await db.execute(text("SELECT id FROM stories WHERE slug = :s"), {"s": slug})
     if existing.fetchone():
@@ -370,7 +509,9 @@ async def create_story(req: StoryCreate, user: dict = Depends(require_editor), d
         await db.commit()
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error creating story: {e}")
+        # The database's own words stay in the log; they named tables and columns
+        print(f"[STORIES] create failed: {e}")
+        raise HTTPException(status_code=500, detail="Errore nella creazione della storia")
 
     return {"id": row["id"], "slug": row["slug"], "share_token": row["share_token"]}
 
@@ -392,19 +533,28 @@ async def update_story(story_id: int, req: StoryUpdate, user: dict = Depends(req
         params["desc"] = req.description
     if req.cover_image is not None:
         sets.append("cover_image = :cover")
-        params["cover"] = req.cover_image
+        params["cover"] = _clean_cover(req.cover_image)
     if req.status is not None:
+        # Any string used to be stored, and a story with a made-up status
+        # disappears from every list that filters on the real ones
+        if req.status not in STORY_STATUSES:
+            raise HTTPException(status_code=400, detail="Stato non valido")
         sets.append("status = :status")
         params["status"] = req.status
     if req.visibility is not None:
+        if req.visibility not in STORY_VISIBILITIES:
+            raise HTTPException(status_code=400, detail="Visibilità non valida")
         sets.append("visibility = :vis")
         params["vis"] = req.visibility
     if req.theme is not None:
         sets.append("theme = CAST(:theme AS jsonb)")
         params["theme"] = json.dumps(req.theme)
     if req.settings is not None:
+        current = await db.execute(text("SELECT settings FROM stories WHERE id = :id"), {"id": story_id})
+        current_row = current.fetchone()
+        current_settings = _settings_of({"settings": current_row[0]}) if current_row else {}
         sets.append("settings = CAST(:settings AS jsonb)")
-        params["settings"] = json.dumps(req.settings)
+        params["settings"] = json.dumps(_clean_settings(req.settings, current_settings))
     if not sets:
         raise HTTPException(status_code=400, detail="Nessun campo da aggiornare")
     sets.append("updated_at = NOW()")
@@ -454,7 +604,10 @@ async def duplicate_story(story_id: int, user: dict = Depends(require_editor), d
         "cover": original["cover_image"],
         "author": user["id"],
         "theme": json.dumps(original["theme"] or {}),
-        "settings": json.dumps(original["settings"] or {}),
+        "settings": json.dumps({
+            k: v for k, v in _settings_of(dict(original)).items()
+            if k not in _SERVER_ONLY_SETTINGS and k not in _SCHEDULE_KEYS
+        }),
     })
     new_id = new_story.fetchone()[0]
 
@@ -489,11 +642,17 @@ async def duplicate_story(story_id: int, user: dict = Depends(require_editor), d
 async def get_story_full(
     story_id: int,
     request: Request,
+    share: str | None = None,
     db: AsyncSession = Depends(get_db),
     system_db: AsyncSession = Depends(get_system_db),
     user: dict | None = Depends(get_current_user_optional),
 ):
-    """Get complete story with slides, layers, markers - for the viewer."""
+    """Get complete story with slides, layers, markers - for the viewer.
+
+    ?share=<token> opens a published story through its private link, which is
+    what makes that link work for a story that is not public. A story with a
+    password also wants it in the X-Story-Password header.
+    """
     # Story (data DB)
     story_r = await db.execute(text(
         "SELECT s.* FROM stories s WHERE s.id = :id"
@@ -501,8 +660,7 @@ async def get_story_full(
     story = story_r.mappings().fetchone()
     if not story:
         raise HTTPException(status_code=404, detail="Storia non trovata")
-    if not await _can_read_story(db, dict(story), user):
-        raise HTTPException(status_code=404, detail="Storia non trovata")
+    is_member = await _authorize_read(db, dict(story), user, share, request.headers.get("x-story-password"))
 
     # Record view
     try:
@@ -553,15 +711,10 @@ async def get_story_full(
     except Exception:
         await system_db.rollback()
 
-    story_dict = dict(story)
+    story_dict = _present(story, member=is_member)
     # Inject cesium token into story settings so the frontend can use it
-    settings = story_dict.get("settings") or {}
-    if isinstance(settings, str):
-        import json
-        settings = json.loads(settings)
     if cesium_token:
-        settings["cesium_ion_token"] = cesium_token
-    story_dict["settings"] = settings
+        story_dict["settings"]["cesium_ion_token"] = cesium_token
 
     return {
         "story": story_dict,
@@ -575,6 +728,9 @@ async def get_story_full(
 @router.get("/{story_id}/analytics")
 async def get_story_analytics(story_id: int, user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Get view analytics for a story."""
+    # Any signed-in account could read the figures of any story by its number
+    if not await _check_story_access(db, None, story_id, user, require_role="viewer"):
+        raise HTTPException(status_code=404, detail="Storia non trovata")
     # Total views
     total = await db.execute(text("SELECT COUNT(*) FROM story_views WHERE story_id = :sid"), {"sid": story_id})
     total_count = total.scalar()
@@ -633,7 +789,7 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
             "description": story["description"],
             "cover_image": story["cover_image"],
             "theme": story["theme"],
-            "settings": story["settings"],
+            "settings": _present(story)["settings"],
             "status": story["status"],
             "visibility": story["visibility"],
         },
@@ -646,6 +802,109 @@ async def export_story(story_id: int, user: dict = Depends(get_current_user), db
     return JSONResponse(content=jsonable_encoder(export), headers={
         "Content-Disposition": f'attachment; filename="talkingmaps-{story["slug"] or story_id}.json"'
     })
+
+
+# ── Password protection ─────────────────────
+
+@router.put("/{story_id}/password")
+async def set_story_password(story_id: int, body: dict, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
+    """Protect a story with a password, or remove the protection.
+
+    Body: {"password": "..."} to set one, {"password": null} (or "") to remove it.
+    Only the owner or an administrator. The password is stored hashed, inside the
+    story's settings under a key no client can read or write.
+    """
+    access = await _check_story_access(db, None, story_id, user, require_role="editor")
+    if access != "owner":
+        raise HTTPException(status_code=403, detail="Solo il proprietario può impostare la password")
+    password = body.get("password")
+    if password in (None, ""):
+        await db.execute(
+            text("UPDATE stories SET settings = COALESCE(settings, '{}'::jsonb) - 'password_hash', updated_at = NOW() WHERE id = :id"),
+            {"id": story_id},
+        )
+        await db.commit()
+        return {"detail": "Password rimossa", "password_protected": False}
+    if not isinstance(password, str) or len(password) < 4 or len(password.encode()) > 72:
+        raise HTTPException(status_code=400, detail="La password deve avere da 4 a 72 caratteri")
+    await db.execute(
+        text("""UPDATE stories
+                SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{password_hash}', to_jsonb(CAST(:h AS text))),
+                    updated_at = NOW()
+                WHERE id = :id"""),
+        {"id": story_id, "h": hash_password(password)},
+    )
+    await db.commit()
+    return {"detail": "Password impostata", "password_protected": True}
+
+
+# ── Social preview ─────────────────────
+
+@router.get("/{story_id}/preview", response_class=HTMLResponse)
+async def story_preview(story_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+    """A tiny page with the story's title, description and cover as meta tags.
+
+    The application is a single page that draws itself with JavaScript, so a link
+    to a story showed every social network and chat app the same generic card.
+    They do not run scripts: they read this page (nginx serves it at /s/<id>),
+    while a person who follows the link is sent on to the story.
+    """
+    from html import escape
+
+    result = await db.execute(text(
+        "SELECT id, title, description, cover_image, settings FROM stories "
+        "WHERE id = :id AND status = 'published' AND visibility IN ('public', 'unlisted')"
+    ), {"id": story_id})
+    story = result.mappings().fetchone()
+    if not story:
+        raise HTTPException(status_code=404, detail="Storia non trovata")
+
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    host = (request.headers.get("host") or request.url.netloc).strip()
+    if proto not in ("http", "https") or not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", host):
+        raise HTTPException(status_code=400, detail="Richiesta non valida")
+    base = f"{proto}://{host}"
+
+    protected = bool(_settings_of(dict(story)).get("password_hash"))
+    title = story["title"] or "TalkingMaps"
+    # A protected story shows its name and keeps the rest for those with the password
+    description = "" if protected else re.sub(r"\s+", " ", story["description"] or "").strip()[:300]
+    cover = "" if protected else (story["cover_image"] or "")
+    if cover and not re.match(r"^https?://", cover, re.I):
+        cover = base + "/" + cover.lstrip("/")
+    target = f"{base}/#/view/{story['id']}"
+    # As a JavaScript string that cannot close the script element it sits in
+    target_js = json.dumps(target).replace("<", "\\u003c")
+
+    tags = [
+        f'<title>{escape(title)}</title>',
+        f'<link rel="canonical" href="{escape(base + "/s/" + str(story["id"]), quote=True)}">',
+        f'<meta property="og:type" content="article">',
+        f'<meta property="og:site_name" content="TalkingMaps">',
+        f'<meta property="og:title" content="{escape(title, quote=True)}">',
+        f'<meta property="og:url" content="{escape(base + "/s/" + str(story["id"]), quote=True)}">',
+        f'<meta name="twitter:card" content="{"summary_large_image" if cover else "summary"}">',
+        f'<meta name="twitter:title" content="{escape(title, quote=True)}">',
+    ]
+    if description:
+        tags.append(f'<meta name="description" content="{escape(description, quote=True)}">')
+        tags.append(f'<meta property="og:description" content="{escape(description, quote=True)}">')
+        tags.append(f'<meta name="twitter:description" content="{escape(description, quote=True)}">')
+    if cover:
+        tags.append(f'<meta property="og:image" content="{escape(cover, quote=True)}">')
+        tags.append(f'<meta name="twitter:image" content="{escape(cover, quote=True)}">')
+
+    html = (
+        '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + "".join(tags)
+        + f'<meta http-equiv="refresh" content="0; url={escape(target, quote=True)}">'
+        + '</head><body>'
+        + f'<p><a href="{escape(target, quote=True)}">{escape(title)}</a></p>'
+        + f'<script>location.replace({target_js});</script>'
+        + '</body></html>'
+    )
+    return HTMLResponse(html, headers={"Cache-Control": "public, max-age=300"})
 
 
 # ── Story Versioning ─────────────────────
@@ -681,6 +940,8 @@ async def create_version(story_id: int, body: dict, user: dict = Depends(require
 
 @router.get("/{story_id}/versions")
 async def list_versions(story_id: int, user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if not await _check_story_access(db, None, story_id, user, require_role="viewer"):
+        raise HTTPException(status_code=404, detail="Storia non trovata")
     result = await db.execute(text(
         "SELECT id, version_number, message, created_by, created_at FROM story_versions WHERE story_id = :sid ORDER BY version_number DESC"
     ), {"sid": story_id})
@@ -733,7 +994,7 @@ async def save_as_template(story_id: int, user: dict = Depends(require_editor), 
 async def list_templates(user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """List stories marked as templates."""
     result = await db.execute(text(
-        "SELECT id, title, description, slug FROM stories WHERE settings->>'is_template' = 'true' AND (author_id = :uid OR visibility = 'public') ORDER BY title"
+        "SELECT id, title, description, slug FROM stories WHERE settings->>'is_template' = 'true' AND (author_id = :uid OR (visibility = 'public' AND status = 'published')) ORDER BY title"
     ), {"uid": user["id"]})
     return [dict(r) for r in result.mappings().all()]
 

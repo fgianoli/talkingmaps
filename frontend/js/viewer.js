@@ -43,6 +43,13 @@ const StoryViewer = {
      * @param {object} data - { story, slides, markers, layers, basemaps }
      */
     load(data) {
+        // The story as it arrived, before any translation: switching language
+        // starts again from this
+        this._rawData = data;
+        if (typeof StoryExtras !== 'undefined') {
+            this._lang = StoryExtras.pickLanguage(data.story, this._lang || App._preferredLang);
+            data = StoryExtras.translate(data, this._lang);
+        }
         this._data = data;
         this._slides = data.slides.filter(s => s.visible !== false);
         this._currentSlide = 0;
@@ -60,6 +67,25 @@ const StoryViewer = {
             if (toolbar) toolbar.classList.add('d-none');
             const closeBtn = document.getElementById('viewer-close');
             if (closeBtn) closeBtn.classList.add('d-none');
+        }
+
+        // Static package: there is no application behind the viewer to close it
+        // into, and its "share" link would point at a route that does not exist
+        if (App.staticMode) {
+            document.getElementById('viewer-close')?.classList.add('d-none');
+            document.getElementById('viewer-share-btn')?.classList.add('d-none');
+        }
+
+        // Language selector, when the story is told in more than one
+        if (typeof StoryExtras !== 'undefined') {
+            StoryExtras.mountLanguageSwitch(viewer, this._rawData.story, this._lang, (lang) => {
+                const raw = this._rawData;
+                const at = this._currentSlide;
+                this.destroy();
+                this._lang = lang;
+                this.load(raw);
+                if (at > 0) setTimeout(() => this.goTo(at), 600);
+            });
         }
 
         // Inject custom CSS if present
@@ -305,8 +331,10 @@ const StoryViewer = {
         const match = slide.narrative.match(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/i);
         if (!match) return false;
 
-        const probe = document.createElement('div');
-        probe.innerHTML = match[2];
+        // Parsed in a document of its own, which never loads or runs anything.
+        // A detached <div>.innerHTML does: an <img onerror> in the heading fired
+        // here, before the narrative had been through the sanitizer.
+        const probe = new DOMParser().parseFromString(String(match[2]), 'text/html').body;
         const normalise = str => (str || '')
             .replace(/\s+/g, ' ')
             .replace(/[.,;:!?"'’“”]/g, '')
@@ -452,9 +480,22 @@ const StoryViewer = {
         if (overrides.iframe) {
             const iframeContainer = document.createElement('div');
             iframeContainer.className = 'slide-iframe-container';
-            iframeContainer.innerHTML = `<iframe src="${this._sanitizeUrl(overrides.iframe.url)}"
-                allow="fullscreen" loading="lazy"
-                style="height:${overrides.iframe.height || 400}px"></iframe>`;
+            // Built with the DOM: as a string, a quote in the address or in the
+            // height closed the attribute and the rest became markup of this page
+            const frameUrl = this._sanitizeUrl(overrides.iframe.url);
+            if (frameUrl) {
+                const frame = document.createElement('iframe');
+                frame.src = frameUrl;
+                frame.setAttribute('allow', 'fullscreen');
+                frame.setAttribute('loading', 'lazy');
+                frame.setAttribute('referrerpolicy', 'no-referrer');
+                // The embedded page may run and submit forms; it may not navigate
+                // this window or act with this site's origin
+                frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-presentation');
+                const frameHeight = parseInt(overrides.iframe.height, 10);
+                frame.style.height = (frameHeight >= 100 && frameHeight <= 2000 ? frameHeight : 400) + 'px';
+                iframeContainer.appendChild(frame);
+            }
             contentEl.appendChild(iframeContainer);
         }
 
@@ -532,9 +573,11 @@ const StoryViewer = {
                     const parts = evt.date.split('-');
                     tljsEvt.start_date = { year: parts[0] || '', month: parts[1] || '', day: parts[2] || '' };
                 }
-                tljsEvt.text = { headline: evt.title || '', text: evt.text || '' };
-                if (evt.media_url) {
-                    tljsEvt.media = { url: evt.media_url };
+                // TimelineJS prints both as HTML
+                tljsEvt.text = { headline: App.escHtml(evt.title || ''), text: App.sanitize(evt.text || '') };
+                const mediaUrl = this._sanitizeUrl(evt.media_url);
+                if (mediaUrl) {
+                    tljsEvt.media = { url: mediaUrl };
                 }
                 // Store location as custom property for map interaction
                 if (evt.location && evt.location.lat && evt.location.lng) {
@@ -545,7 +588,14 @@ const StoryViewer = {
         };
 
         try {
-            const timeline = new TL.Timeline(container.id, tljsData, config.options || {});
+            // Only the options the editor offers: the object comes from the story
+            const tlOptions = {};
+            const givenOptions = (config.options && typeof config.options === 'object') ? config.options : {};
+            for (const key of ['language', 'start_at_end', 'timenav_position', 'timenav_height', 'hash_bookmark', 'initial_zoom', 'scale_factor', 'font']) {
+                const value = givenOptions[key];
+                if (['string', 'number', 'boolean'].includes(typeof value)) tlOptions[key] = value;
+            }
+            const timeline = new TL.Timeline(container.id, tljsData, tlOptions);
             // Listen for slide changes — fly to location if available
             timeline.on('change', (data) => {
                 const evtIndex = data?.unique_id ? tljsData.events.findIndex(e => e.unique_id === data.unique_id) : -1;
@@ -596,15 +646,6 @@ const StoryViewer = {
         } catch (err) {
             console.error('Express map init failed:', err);
             el.innerHTML = `<div style="padding:16px;text-align:center;color:#94a3b8"><i class="bi bi-exclamation-triangle"></i> Map failed to load</div>`;
-        }
-    },
-
-    _sanitizeUrl(url) {
-        try {
-            const u = new URL(url, window.location.origin);
-            return u.toString();
-        } catch {
-            return '';
         }
     },
 
@@ -854,6 +895,14 @@ const StoryViewer = {
         this._closeContributionForm();
         this._pendingContributions = [];
 
+        // Static package: no server to post to. Show the contributions that were
+        // approved when the story was exported and offer nothing else.
+        if (App.staticMode) {
+            this._contributions = (window.TM_STATIC && window.TM_STATIC.contributions) || [];
+            this._renderContributionMarkers();
+            return;
+        }
+
         const btn = document.createElement('button');
         btn.id = 'tm-contribute-btn';
         btn.className = 'tm-contribute-btn';
@@ -940,12 +989,14 @@ const StoryViewer = {
         if (c.status === 'pending') {
             html += `<div class="contrib-pending"><i class="bi bi-hourglass-split"></i> ${App.escHtml(I18n.t('contrib.pending_note'))}</div>`;
         }
-        html += `<h4>${DOMPurify.sanitize(c.title)}</h4>`;
+        // A contribution is plain text written by a visitor: escaped, not "cleaned".
+        // The sanitizer left links, images and forms standing for every reader.
+        html += `<h4>${App.escHtml(c.title)}</h4>`;
         if (c.author_display_name || c.author_name) {
-            html += `<div class="contrib-author"><i class="bi bi-person"></i> ${DOMPurify.sanitize(c.author_display_name || c.author_name)}</div>`;
+            html += `<div class="contrib-author"><i class="bi bi-person"></i> ${App.escHtml(c.author_display_name || c.author_name)}</div>`;
         }
         if (c.description) {
-            html += `<p>${DOMPurify.sanitize(c.description)}</p>`;
+            html += `<p>${App.escHtml(c.description)}</p>`;
         }
         if (c.media_url) {
             // This string goes straight to Popup.setHTML(), which does not sanitise,
@@ -1660,13 +1711,21 @@ const StoryViewer = {
     },
 
     /** Validate URL: only allow relative paths or https: URLs */
+    /**
+     * An address safe to load: a path on this site or an http(s) URL, else ''.
+     * The value is returned as the browser normalises it, so it carries no raw
+     * quote or angle bracket; set it through a DOM property all the same.
+     */
     _sanitizeUrl(url) {
         if (!url) return '';
         const s = String(url).trim();
-        if (s.startsWith('/')) return s;  // relative path OK
         try {
-            const u = new URL(s);
-            if (u.protocol === 'https:' || u.protocol === 'http:') return s;
+            // "//host" is another site, not a path on this one
+            const u = new URL(s, window.location.href);
+            const local = s.startsWith('/') && !s.startsWith('//');
+            if (local || /^https?:\/\//i.test(s)) {
+                if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+            }
         } catch { /* invalid URL */ }
         return '';
     },
@@ -1744,11 +1803,11 @@ const StoryViewer = {
         }
 
         selector.innerHTML = basemaps.map((b, i) => `
-            <div class="basemap-option ${i === 0 ? 'active' : ''}" data-index="${i}" title="${b.name}">
+            <div class="basemap-option ${i === 0 ? 'active' : ''}" data-index="${i}" title="${App.escHtml(b.name)}">
                 <div style="width:80px;height:60px;background:var(--tm-surface-light);display:flex;align-items:center;justify-content:center;">
                     <i class="bi bi-map" style="font-size:20px;color:var(--tm-text-muted)"></i>
                 </div>
-                <span>${b.name}</span>
+                <span>${App.escHtml(b.name)}</span>
             </div>
         `).join('');
 
@@ -2016,16 +2075,16 @@ const StoryViewer = {
         panelHTML += `<div class="viewer-toc-title">${I18n.t('viewer.toc_title')}</div>`;
 
         chapters.forEach((ch) => {
-            panelHTML += `<div class="toc-chapter-title">${ch.name}</div>`;
+            panelHTML += `<div class="toc-chapter-title">${App.escHtml(ch.name)}</div>`;
             ch.slides.forEach(s => {
-                panelHTML += `<div class="toc-slide-item" data-toc-slide="${s.index}">${s.title}</div>`;
+                panelHTML += `<div class="toc-slide-item" data-toc-slide="${parseInt(s.index, 10)}">${App.escHtml(s.title)}</div>`;
             });
         });
 
         if (ungrouped.length > 0) {
             panelHTML += `<div class="toc-ungrouped-title">${I18n.t('editor.no_chapter')}</div>`;
             ungrouped.forEach(s => {
-                panelHTML += `<div class="toc-slide-item" data-toc-slide="${s.index}">${s.title}</div>`;
+                panelHTML += `<div class="toc-slide-item" data-toc-slide="${parseInt(s.index, 10)}">${App.escHtml(s.title)}</div>`;
             });
         }
 
@@ -2105,7 +2164,7 @@ const StoryViewer = {
             <!DOCTYPE html>
             <html>
             <head>
-                <title>${this._data.story.title} - ${slide.title || 'Slide'}</title>
+                <title>${App.escHtml(this._data.story.title)} - ${App.escHtml(slide.title || 'Slide')}</title>
                 <style>
                     @page { size: A4 landscape; margin: 15mm; }
                     body { font-family: 'Ubuntu', Arial, sans-serif; margin: 0; padding: 20px; color: #333; }
@@ -2123,12 +2182,12 @@ const StoryViewer = {
             </head>
             <body>
                 <div class="print-header">
-                    <h1>${this._data.story.title || 'TalkingMaps'}</h1>
-                    <h2>${slide.title || ''}</h2>
+                    <h1>${App.escHtml(this._data.story.title || 'TalkingMaps')}</h1>
+                    <h2>${App.escHtml(slide.title || '')}</h2>
                 </div>
                 <div class="print-content">
                     ${mapImage ? `<div class="print-map"><img src="${mapImage}"></div>` : ''}
-                    <div class="print-narrative">${slide.narrative || ''}</div>
+                    <div class="print-narrative">${App.sanitize(slide.narrative || '')}</div>
                 </div>
                 <div class="print-footer">
                     Generated with TalkingMaps &mdash; ${new Date().toLocaleDateString()}

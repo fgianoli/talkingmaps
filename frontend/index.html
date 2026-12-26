@@ -143,10 +143,14 @@ docker compose up -d
                     <input type="text" class="form-control" id="reg-displayname" placeholder="Nome visualizzato (facoltativo)">
                 </div>
                 <div class="mb-3">
-                    <input type="password" class="form-control" id="reg-password" placeholder="Password (min 6 caratteri)" required minlength="6">
+                    <input type="password" class="form-control" id="reg-password" placeholder="Password (min 8 caratteri)" required minlength="8">
                 </div>
                 <div class="mb-3">
-                    <input type="password" class="form-control" id="reg-password-confirm" placeholder="Conferma password" required minlength="6">
+                    <input type="password" class="form-control" id="reg-password-confirm" placeholder="Conferma password" required minlength="8">
+                </div>
+                <!-- Shown only when the administrator has set registration to "invite" -->
+                <div class="mb-3 d-none" id="reg-invite-row">
+                    <input type="text" class="form-control" id="reg-invite" placeholder="Codice di invito" autocomplete="off">
                 </div>
                 <button type="submit" class="btn btn-primary w-100" id="register-submit-btn"></button>
                 <div id="register-error" class="text-danger mt-2 d-none" style="font-size:13px"></div>
@@ -332,6 +336,8 @@ docker compose up -d
     <script src="js/cookie-consent.js"></script>
     <script src="js/guide.js"></script>
     <script src="js/chart-wizard.js"></script>
+    <script src="js/static-export.js"></script>
+    <script src="js/story-extras.js"></script>
 
     <script>
         // Sync language selector on load

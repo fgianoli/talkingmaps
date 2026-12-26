@@ -6,10 +6,21 @@ const App = {
     currentPanel: null,
     embedMode: false,
     embedOptions: {},
+    // True inside an exported static package: the story comes from story-data.js
+    // and there is no API to talk to (see js/static-export.js)
+    staticMode: false,
 
     async init() {
         I18n.init();
         Api.init();
+
+        // Static package: the story travels with the page, nothing else applies
+        if (window.TM_STATIC && window.TM_STATIC.data) {
+            this.staticMode = true;
+            this._updateI18nTexts();
+            this._loadStatic(window.TM_STATIC);
+            return;
+        }
 
         window.addEventListener('session-expired', () => {
             this.showLogin();
@@ -27,14 +38,30 @@ const App = {
             this.embedOptions = {
                 theme: params.get('theme') || null,
                 autoplay: params.get('autoplay') === 'true',
-                controls: params.get('controls') || 'full',
+                controls: (params.get('controls') === 'minimal' || params.get('nav') === 'false') ? 'minimal' : 'full',
+                slide: /^\d+$/.test(params.get('slide') || '') ? parseInt(params.get('slide'), 10) : 0,
+                lang: params.get('lang') || null,
             };
-            this._loadEmbed(params.get('embed'));
+            // The id becomes part of a request path: digits only
+            if (/^\d+$/.test(params.get('embed') || '')) this._loadEmbed(parseInt(params.get('embed'), 10));
+            else this._showNotice('Story not found');
             return;
         }
 
-        if (params.has('story')) { this._viewPublicStory(params.get('story')); return; }
-        if (params.has('share')) { this._viewSharedStory(params.get('share')); return; }
+        if (params.has('story') || params.has('share')) {
+            // These open the viewer without the application around it, and used to
+            // return before the events were bound: the viewer's close button and
+            // Escape then did nothing.
+            this._bindEvents();
+            this._preferredLang = params.get('lang') || null;
+            if (params.has('story')) {
+                if (/^\d+$/.test(params.get('story'))) this._viewPublicStory(parseInt(params.get('story'), 10));
+                else this.toast(I18n.t('story.not_found'), 'danger');
+            } else {
+                this._viewSharedStory(params.get('share'));
+            }
+            return;
+        }
 
         if (Api.isLoggedIn()) {
             this.showApp();
@@ -235,7 +262,27 @@ const App = {
         document.body.classList.remove('is-admin');
     },
 
+    /**
+     * Show the registration link, the invite field, or neither, according to how
+     * the administrator has set registration up.
+     */
+    async _applyRegistrationMode() {
+        let mode = 'open';
+        try { mode = (await Api.registrationInfo()).mode || 'open'; } catch { /* keep the form as it is */ }
+        const link = document.getElementById('btn-show-register');
+        const linkRow = link ? link.parentElement : null;
+        if (linkRow) linkRow.classList.toggle('d-none', mode === 'closed');
+        document.getElementById('reg-invite-row')?.classList.toggle('d-none', mode !== 'invite');
+        const invite = document.getElementById('reg-invite');
+        if (invite) invite.required = mode === 'invite';
+        if (mode === 'closed') {
+            document.getElementById('register-form')?.classList.add('d-none');
+            document.getElementById('login-form')?.classList.remove('d-none');
+        }
+    },
+
     showLogin() {
+        this._applyRegistrationMode();
         document.getElementById('landing-page').classList.add('d-none');
         document.getElementById('login-screen').classList.remove('d-none');
         document.getElementById('app').classList.add('d-none');
@@ -347,7 +394,8 @@ const App = {
                 return;
             }
             try {
-                const result = await Api.register(username, email, password, displayName || undefined);
+                const invite = document.getElementById('reg-invite')?.value.trim();
+                const result = await Api.register(username, email, password, displayName || undefined, invite || undefined);
                 Api.setSession(result.access_token, result.user);
                 this.toast(I18n.t('app.register_success'), 'success');
                 this.showApp();
@@ -761,9 +809,39 @@ const App = {
         }
     },
 
+    /**
+     * Run a request for a story, asking for its password when the server wants one.
+     * request() is called again after each answer; the password is kept for the
+     * visit through Api.setStoryKeys, so the user types it once.
+     * Returns null if the user gives up.
+     */
+    async _withStoryPassword(storyId, request) {
+        for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+                return await request();
+            } catch (err) {
+                if (err.message !== 'password_required' && err.message !== 'password_wrong') throw err;
+                const password = await this.prompt(
+                    I18n.t(err.message === 'password_wrong' ? 'extras.password_wrong' : 'extras.password_ask'),
+                    '', { type: 'password', title: I18n.t('extras.password_title') }
+                );
+                if (!password) return null;
+                Api.setStoryKeys(storyId, { password });
+            }
+        }
+        return null;
+    },
+
+    /** A plain message in place of the page, for an embed that cannot be shown. */
+    _showNotice(text) {
+        document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font-family:sans-serif;text-align:center;padding:24px"></div>';
+        document.body.firstChild.textContent = text;
+    },
+
     async _viewPublicStory(storyId) {
         try {
-            const data = await Api.getStoryFull(storyId);
+            const data = await this._withStoryPassword(storyId, () => Api.getStoryFull(storyId));
+            if (!data) return;
             document.getElementById('landing-page').classList.add('d-none');
             document.getElementById('login-screen').classList.add('d-none');
             document.getElementById('app').classList.add('d-none');
@@ -776,7 +854,11 @@ const App = {
     async _viewSharedStory(token) {
         try {
             const story = await Api.getSharedStory(token);
-            const data = await Api.getStoryFull(story.id);
+            // The token is what opens a story that is not public: it goes with the
+            // request for its content, which used to be refused without it
+            Api.setStoryKeys(story.id, { share: token });
+            const data = await this._withStoryPassword(story.id, () => Api.getStoryFull(story.id));
+            if (!data) return;
             document.getElementById('landing-page').classList.add('d-none');
             document.getElementById('login-screen').classList.add('d-none');
             document.getElementById('app').classList.add('d-none');
@@ -795,9 +877,51 @@ const App = {
         Dashboard.loadPublic();
     },
 
+    /**
+     * Address of an API route. Inside a static package there is no API next to
+     * the page, so the routes that still make sense there (the WMS/WFS proxies)
+     * are asked to the installation the package was exported from.
+     */
+    apiUrl(path) {
+        if (this.staticMode && window.TM_STATIC && window.TM_STATIC.origin) {
+            return window.TM_STATIC.origin + path;
+        }
+        return path;
+    },
+
+    /** Open the story carried by a static package (window.TM_STATIC). */
+    _loadStatic(pkg) {
+        try {
+            // File references were exported relative to the package and marked;
+            // they become absolute here, wherever the package has been published.
+            const base = new URL('.', window.location.href).href;
+            const mark = pkg.base_mark || '@@TM_BASE@@';
+            const resolve = value => JSON.parse(JSON.stringify(value).split(mark).join(base));
+            const data = resolve(pkg.data);
+            pkg.contributions = resolve(pkg.contributions || []);
+
+            document.getElementById('landing-page').classList.add('d-none');
+            document.getElementById('login-screen').classList.add('d-none');
+            document.getElementById('app').classList.add('d-none');
+            document.getElementById('main-navbar')?.classList.add('d-none');
+            document.getElementById('story-viewer').classList.add('static-mode');
+
+            StoryViewer.load(data);
+        } catch (err) {
+            console.error('[static]', err);
+            document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font-family:sans-serif">Story not available</div>';
+        }
+    },
+
     async _loadEmbed(storyId) {
         try {
-            const data = await Api.get(`/api/stories/${storyId}/embed`);
+            const data = await this._withStoryPassword(storyId, () => Api.getStoryEmbed(storyId));
+            if (!data) return this._showNotice('Story not available');
+            // The author may have limited the sites that can show this story
+            if (typeof StoryExtras !== 'undefined' && !StoryExtras.embedAllowed(data.story)) {
+                return this._showNotice(I18n.t('extras.embed_refused'));
+            }
+            this._preferredLang = this.embedOptions.lang;
             // Hide all UI except viewer
             document.getElementById('landing-page').classList.add('d-none');
             document.getElementById('login-screen').classList.add('d-none');
@@ -817,8 +941,11 @@ const App = {
             }
 
             StoryViewer.load(data);
+            if (this.embedOptions.slide > 0) {
+                setTimeout(() => StoryViewer.goTo(this.embedOptions.slide), 800);
+            }
         } catch (err) {
-            document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font-family:sans-serif">Story not found</div>';
+            this._showNotice('Story not found');
         }
     },
 
@@ -964,7 +1091,14 @@ const App = {
     sanitize(html) {
         if (!html) return '';
         if (typeof DOMPurify !== 'undefined') {
+            this._installSanitizerHooks();
             return DOMPurify.sanitize(html, {
+                // Embeds the editor itself inserts (a pasted YouTube link, a dropped
+                // video). They used to be stripped here, so they showed in the
+                // editor and vanished for readers. An <iframe> survives only if
+                // it points at one of the hosts in _EMBED_HOSTS (see the hook).
+                ADD_TAGS: ['iframe', 'video', 'audio', 'source'],
+                ADD_ATTR: ['allowfullscreen', 'frameborder', 'scrolling', 'controls', 'loading', 'allow', 'poster', 'preload', 'type'],
                 ALLOWED_TAGS: ['h1','h2','h3','h4','h5','h6','p','br','strong','b','em','i','u','s',
                     'a','ul','ol','li','blockquote','pre','code','img','table','thead','tbody',
                     'tr','th','td','hr','span','div','figure','figcaption','sup','sub','small'],
@@ -985,7 +1119,42 @@ const App = {
                 ADD_URI_SAFE_ATTR: ['data-tm-link'],
             });
         }
-        return html;
+        // No sanitizer (the CDN did not answer): show the text, never the markup.
+        // Returning it untouched meant that blocking one request disarmed the page.
+        return this.escHtml(String(html).replace(/<[^>]*>/g, ' '));
+    },
+
+    /** Sites whose players may be embedded in a narrative. Mirrors nginx's frame-src. */
+    _EMBED_HOSTS: ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'w.soundcloud.com'],
+
+    _installSanitizerHooks() {
+        if (this._sanitizerHooks || typeof DOMPurify === 'undefined' || typeof DOMPurify.addHook !== 'function') return;
+        this._sanitizerHooks = true;
+        const isHttp = value => {
+            const v = String(value || '').trim();
+            return (v.startsWith('/') && !v.startsWith('//')) || /^https?:\/\//i.test(v) || /^(img|uploads)\//.test(v);
+        };
+        DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+            const tag = node.nodeName;
+            if (tag === 'IFRAME') {
+                let host = '';
+                try { host = new URL(node.getAttribute('src') || '', window.location.href).host; } catch { /* not a URL */ }
+                const src = node.getAttribute('src') || '';
+                if (!/^https:\/\//i.test(src) || !this._EMBED_HOSTS.includes(host)) {
+                    node.remove();
+                    return;
+                }
+                node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-presentation');
+                node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            } else if (tag === 'VIDEO' || tag === 'AUDIO' || tag === 'SOURCE') {
+                for (const attr of ['src', 'poster']) {
+                    if (node.hasAttribute(attr) && !isHttp(node.getAttribute(attr))) node.removeAttribute(attr);
+                }
+            } else if (tag === 'A' && node.getAttribute('target') === '_blank') {
+                // A page opened from a story must not be able to steer this one
+                node.setAttribute('rel', 'noopener noreferrer');
+            }
+        });
     },
 
     formatDate(dateStr) {

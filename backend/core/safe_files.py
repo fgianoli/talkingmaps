@@ -49,14 +49,33 @@ def safe_extension(filename: str | None, allowed: set[str] | None = None) -> str
     return ext[:12]
 
 
-def safe_extract(zf: zipfile.ZipFile, dest_dir: str) -> None:
+# Files a browser would run as a page of this site if someone opened them from
+# /uploads. An archive is data — tiles, models, textures — and has no use for them.
+ACTIVE_CONTENT_EXTENSIONS = {
+    ".html", ".htm", ".xhtml", ".shtml", ".svg", ".svgz", ".js", ".mjs", ".php", ".xht",
+}
+
+# How far an archive may expand. The upload size limit only bounds the compressed
+# file, and a few kilobytes of zip can describe gigabytes of zeros.
+MAX_EXTRACTED_BYTES = 2 * 1024 * 1024 * 1024
+MAX_EXTRACTED_FILES = 50_000
+
+
+def safe_extract(zf: zipfile.ZipFile, dest_dir: str) -> list[str]:
     """extractall() that refuses members escaping dest_dir.
 
-    Also skips symlinks, which would otherwise let a later write follow the link
-    out of the destination.
+    Also refuses symlinks, which would otherwise let a later write follow the link
+    out of the destination, and archives that expand beyond a sane size. Members
+    with an active-content extension are left out rather than extracted; their
+    names are returned so the caller can tell the user.
     """
     dest_root = os.path.realpath(dest_dir)
-    for member in zf.infolist():
+    members = zf.infolist()
+    if len(members) > MAX_EXTRACTED_FILES:
+        raise HTTPException(status_code=400, detail="Archivio non valido: contiene troppi file")
+    if sum(m.file_size for m in members) > MAX_EXTRACTED_BYTES:
+        raise HTTPException(status_code=400, detail="Archivio non valido: il contenuto estratto supera il limite consentito")
+    for member in members:
         # Reject absolute paths, drive letters and any upward traversal
         member_path = os.path.realpath(os.path.join(dest_root, member.filename))
         if member_path != dest_root and not member_path.startswith(dest_root + os.sep):
@@ -70,4 +89,12 @@ def safe_extract(zf: zipfile.ZipFile, dest_dir: str) -> None:
                 status_code=400,
                 detail=f"Archivio non sicuro: '{member.filename}' è un link simbolico",
             )
-    zf.extractall(dest_dir)
+    skipped = []
+    wanted = []
+    for member in members:
+        if os.path.splitext(member.filename)[1].lower() in ACTIVE_CONTENT_EXTENSIONS:
+            skipped.append(member.filename)
+        else:
+            wanted.append(member)
+    zf.extractall(dest_dir, members=wanted)
+    return skipped

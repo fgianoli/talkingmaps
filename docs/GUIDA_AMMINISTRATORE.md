@@ -42,6 +42,15 @@ docker-compose up -d --build
 # Il database viene aggiornato automaticamente al primo avvio
 ```
 
+Le migrazioni del database partono all'avvio del backend. La configurazione di nginx cambia insieme al codice, quindi va riavviato anche il container `frontend` (lo fa già `up -d --build`).
+
+Cosa cambia per gli utenti con l'aggiornamento che introduce registrazione, quota estesa e pubblicazione programmata:
+
+- la password minima passa a 8 caratteri (le password esistenti restano valide);
+- un editor vede solo i propri layer e quelli pubblici;
+- chi ha un account con password non può entrarci con Google, Microsoft o GitHub (vedi 2.6);
+- i file caricati prima dell'aggiornamento non sono conteggiati nella quota.
+
 ### 1.4 Backup
 
 ```bash
@@ -96,7 +105,42 @@ Per un deploy in produzione, aggiungere davanti un reverse proxy con HTTPS (es. 
 
 1. Menu utente → **Utenti**
 2. Click l'icona **chiave** accanto all'utente
-3. Inserire la nuova password
+3. Inserire la nuova password (almeno 8 caratteri)
+
+Disabilitare un utente o reimpostarne la password chiude subito le sue sessioni aperte.
+
+### 2.5 Registrazione
+
+Menu utente → **Impostazioni**. Tre voci regolano chi può crearsi un account da solo.
+
+| Impostazione | Valori | Effetto |
+|---|---|---|
+| `registration_mode` | `open`, `invite`, `closed` | Registrazione aperta a tutti, solo con codice invito, o chiusa |
+| `registration_invite_code` | testo libero | Codice da dare a chi può registrarsi, usato con `invite` |
+| `registration_default_role` | `editor`, `viewer` | Ruolo dei nuovi account |
+
+Il valore iniziale è `open` con ruolo `editor`. Con `closed` gli account si creano solo da **Utenti**. La modalità vale anche per il primo accesso con un provider esterno.
+
+### 2.6 Accesso con Google, Microsoft e GitHub
+
+Un accesso con provider esterno entra in un account esistente solo in due casi.
+
+- L'account era stato creato con lo stesso provider.
+- L'account non ha una password e il provider garantisce che l'email è verificata.
+
+Negli altri casi l'accesso viene rifiutato e l'utente deve usare la password. La regola impedisce di prendere un account altrui registrando la sua email presso un provider. Un account nuovo viene creato solo con email verificata e registrazione aperta.
+
+### 2.7 Quota di spazio
+
+Media, layer GeoJSON, import CKAN e dati 3D contano tutti nella quota dell'utente. La cancellazione di un file libera lo spazio.
+
+- Il limite predefinito è l'impostazione `default_storage_limit_mb` (500 MB se non impostata).
+- Il limite del singolo utente, se presente, prevale su quello predefinito.
+
+### 2.8 Protezioni sull'accesso
+
+- Dopo 15 tentativi falliti in 15 minuti sullo stesso username il login risponde con errore 429 fino allo scadere della finestra.
+- Nginx limita le richieste di login e di registrazione per indirizzo IP. Dietro un reverse proxy verificare che l'indirizzo del client arrivi a nginx, altrimenti tutti gli utenti condividono lo stesso limite.
 
 ## 3. Gestione Basemap
 
@@ -141,6 +185,15 @@ Riavviare il backend dopo la modifica:
 ```bash
 docker-compose restart backend
 ```
+
+Il proxy WMS restituisce solo immagini e quello WFS solo dati JSON o testo. Gli indirizzi interni alla rete del server sono rifiutati.
+
+## 4bis. Embed, anteprime social e file caricati
+
+- **Embed**. Nginx permette di caricare l'applicazione dentro un altro sito solo per gli indirizzi con il parametro `embed`. Ogni autore può limitare i siti autorizzati dalla propria storia.
+- **Anteprime social**. L'indirizzo `/s/ID` risponde con i meta tag della storia (titolo, descrizione, copertina) e poi porta alla storia. Funziona solo per storie pubblicate come pubbliche o non in elenco.
+- **File caricati**. La cartella `/uploads/` è servita senza esecuzione di script. Gli archivi 3D scartano i file HTML, SVG e JS durante l'estrazione e hanno un tetto alla dimensione estratta.
+- **Pubblicazione programmata**. Il backend controlla ogni minuto le date di pubblicazione e ritiro impostate dagli autori. Non serve configurare un cron.
 
 ## 5. Import dati CKAN
 
@@ -192,3 +245,7 @@ http://localhost:8080/api/docs
 | WMS non funziona | Verificare che l'host sia nella whitelist del proxy |
 | Login non funziona | Verificare che Redis sia attivo: `docker-compose logs redis` |
 | Porta occupata | Cambiare porta in docker-compose.yml |
+| Accesso con Google rifiutato (errore 409) | L'account ha una password: l'utente deve entrare con quella (vedi 2.6) |
+| Login bloccato (errore 429) | Troppi tentativi falliti: attendere 15 minuti |
+| Upload rifiutato per quota | Aumentare il limite dell'utente o `default_storage_limit_mb` |
+| Embed non si carica in un altro sito | Usare l'indirizzo con `?embed=ID` e controllare i siti autorizzati della storia |

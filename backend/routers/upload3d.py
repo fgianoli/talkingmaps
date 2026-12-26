@@ -418,7 +418,9 @@ def _process_tileset_zip(asset_dir, filepath, asset_id, user_id, info):
 
     try:
         with zipfile.ZipFile(filepath, "r") as zf:
-            safe_extract(zf, extract_dir)
+            skipped = safe_extract(zf, extract_dir)
+            if skipped:
+                info["skipped_files"] = skipped[:50]
     except zipfile.BadZipFile:
         raise HTTPException(status_code=400, detail="File ZIP non valido")
 

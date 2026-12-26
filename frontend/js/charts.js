@@ -223,6 +223,18 @@ const TmCharts = {
      * @param {Array} widgets - [{ label, value, icon, color, change }]
      */
     renderDashboardWidgets(container, widgets) {
+        // Every field comes from the story. Text is escaped; icon and colour go
+        // into attributes, so they are reduced to what an icon name and a colour
+        // can be. A value that is not a list is no widgets, not a broken story.
+        const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const colour = c => (/^(#[0-9a-f]{3,8}|[a-z]{3,20}|var\(--[a-z0-9-]+\))$/i.test(String(c || '')) ? c : 'var(--tm-primary)');
+        widgets = (Array.isArray(widgets) ? widgets : []).filter(w => w && typeof w === 'object').map(w => ({
+            label: esc(w.label),
+            value: esc(w.value),
+            icon: String(w.icon || '').replace(/[^a-z0-9-]/gi, ''),
+            color: colour(w.color),
+            change: w.change === undefined || w.change === null || !isFinite(Number(w.change)) ? undefined : Number(w.change),
+        }));
         container.innerHTML = widgets.map(w => `
             <div class="dashboard-widget">
                 ${w.icon ? `<div style="font-size:24px;color:${w.color || 'var(--tm-primary)'};margin-bottom:4px"><i class="bi bi-${w.icon}"></i></div>` : ''}

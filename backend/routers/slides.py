@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.security import require_editor
 from core.authz import require_story_access, require_slide_access, require_marker_access
+from core.story_copy import clean_marker_icon, clean_color
 
 router = APIRouter()
 
@@ -210,12 +211,12 @@ async def delete_slide(slide_id: int, user: dict = Depends(require_editor), db: 
 async def add_marker(slide_id: int, req: MarkerCreate, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
     await require_slide_access(db, slide_id, user)
     # Encode icon|size|shape into the icon column (avoids DB migration)
-    icon_packed = f"{req.icon}|{req.size}|{req.shape}"
+    icon_packed = clean_marker_icon(req.icon, req.size, req.shape)
     result = await db.execute(text(
         """INSERT INTO markers (slide_id, geom, title, popup_content, icon, color)
            VALUES (:sid, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), :title, :popup, :icon, :color)
            RETURNING id"""
-    ), {"sid": slide_id, "lng": req.lng, "lat": req.lat, "title": req.title, "popup": req.popup_content, "icon": icon_packed, "color": req.color})
+    ), {"sid": slide_id, "lng": req.lng, "lat": req.lat, "title": req.title, "popup": req.popup_content, "icon": icon_packed, "color": clean_color(req.color)})
     marker_id = result.fetchone()[0]
     await db.commit()
     return {"id": marker_id}
@@ -224,12 +225,12 @@ async def add_marker(slide_id: int, req: MarkerCreate, user: dict = Depends(requ
 @router.put("/markers/{marker_id}")
 async def update_marker(marker_id: int, req: MarkerCreate, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
     await require_marker_access(db, marker_id, user)
-    icon_packed = f"{req.icon}|{req.size}|{req.shape}"
+    icon_packed = clean_marker_icon(req.icon, req.size, req.shape)
     result = await db.execute(text(
         """UPDATE markers SET geom = ST_SetSRID(ST_MakePoint(:lng, :lat), 4326),
            title = :title, popup_content = :popup, icon = :icon, color = :color
            WHERE id = :id RETURNING id"""
-    ), {"id": marker_id, "lng": req.lng, "lat": req.lat, "title": req.title, "popup": req.popup_content, "icon": icon_packed, "color": req.color})
+    ), {"id": marker_id, "lng": req.lng, "lat": req.lat, "title": req.title, "popup": req.popup_content, "icon": icon_packed, "color": clean_color(req.color)})
     if not result.fetchone():
         raise HTTPException(status_code=404, detail="Marker non trovato")
     await db.commit()

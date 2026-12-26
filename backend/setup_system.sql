@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
     storage_limit_mb NUMERIC(10,2),  -- NULL: follow the default_storage_limit_mb setting
     ai_settings JSONB DEFAULT '{}',
     cdse_settings JSONB DEFAULT '{}',
+    tokens_valid_after TIMESTAMP,  -- sessions issued before this moment are refused
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -80,6 +81,13 @@ ON CONFLICT DO NOTHING;
 -- Participatory maps settings
 INSERT INTO system_settings (key, value, description) VALUES
     ('participatory_upload_limit_mb', '10', 'Max upload size for participatory contributions in MB')
+ON CONFLICT DO NOTHING;
+
+-- Self-registration policy (see migrations_system/003)
+INSERT INTO system_settings (key, value, description) VALUES
+    ('registration_mode', 'open', 'Self-registration: open, invite (needs the invite code) or closed'),
+    ('registration_invite_code', '', 'Code to give to the people allowed to register when the mode is "invite"'),
+    ('registration_default_role', 'editor', 'Role of a newly registered account: editor or viewer')
 ON CONFLICT DO NOTHING;
 
 -- Default basemaps

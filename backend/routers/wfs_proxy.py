@@ -4,7 +4,7 @@ Extends the WMS proxy with capabilities parsing and WFS support.
 """
 from urllib.parse import urlparse, urlencode
 from fastapi import APIRouter, HTTPException, Query, Depends
-from core.safe_http import fetch_validated
+from core.safe_http import fetch_validated, is_public_host, proxied_data_type, PROXY_HEADERS, MAX_PROXY_BYTES
 from fastapi.responses import Response
 import httpx
 import xml.etree.ElementTree as ET
@@ -32,16 +32,13 @@ _BLOCKED_NETWORKS = [
 
 
 def _is_private_host(hostname: str) -> bool:
-    """Check if hostname resolves to a private/internal IP."""
-    try:
-        for info in socket.getaddrinfo(hostname, None):
-            addr = ipaddress.ip_address(info[4][0])
-            for net in _BLOCKED_NETWORKS:
-                if addr in net:
-                    return True
-    except (socket.gaierror, ValueError):
-        pass
-    return False
+    """Whether a hostname must not be proxied (see core.safe_http.is_public_host).
+
+    The list of private ranges that used to live here missed the unspecified
+    address: "0.0.0.0" passed, and connecting to it reaches this very container.
+    A name that does not resolve counts as private too.
+    """
+    return not is_public_host(hostname)
 
 
 async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = None, registered_layers: bool = False) -> bool:
@@ -50,7 +47,7 @@ async def _is_host_allowed(url: str, db: AsyncSession = None, user_id: int = Non
     try:
         parsed = urlparse(url)
         host = parsed.hostname
-        if not host:
+        if not host or parsed.scheme not in ("http", "https"):
             return False
         # Block private/internal IPs (SSRF protection)
         if _is_private_host(host):
@@ -220,14 +217,13 @@ async def get_features(
             resp = await fetch_validated(
                 client, full_url, lambda u: _is_host_allowed(u, db, user_id, registered_layers=True)
             )
-            content_type = resp.headers.get("content-type", "application/json")
+            if len(resp.content) > MAX_PROXY_BYTES:
+                raise HTTPException(status_code=502, detail="Risposta del servizio remoto troppo grande")
+            # Never the remote server's own content type: see proxied_data_type
             return Response(
                 content=resp.content,
-                media_type=content_type,
-                headers={
-                    "Cache-Control": "public, max-age=3600",
-                    "Access-Control-Allow-Origin": "*",
-                },
+                media_type=proxied_data_type(resp.headers.get("content-type")),
+                headers={"Cache-Control": "public, max-age=3600", **PROXY_HEADERS},
             )
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Timeout from WFS service")

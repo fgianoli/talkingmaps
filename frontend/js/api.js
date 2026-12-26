@@ -78,7 +78,9 @@ const Api = {
 
     // ── Auth ─────────────────────────────
     login(username, password) { return this.post('/api/auth/login', { username, password }); },
-    register(username, email, password, display_name) { return this.post('/api/auth/register', { username, email, password, display_name }); },
+    register(username, email, password, display_name, invite_code) { return this.post('/api/auth/register', { username, email, password, display_name, invite_code }); },
+    /** How self-registration is set up here: { mode: 'open' | 'invite' | 'closed' }. */
+    registrationInfo() { return this.get('/api/auth/registration'); },
     logout() { return this.post('/api/auth/logout', {}); },
     me() { return this.get('/api/auth/me'); },
     changePassword(current, newPw) { return this.put('/api/auth/change-password', { current_password: current, new_password: newPw }); },
@@ -93,7 +95,30 @@ const Api = {
     listStories(status) { return this.get('/api/stories/' + (status ? `?status=${status}` : '')); },
     listPublicStories() { return this.get('/api/stories/public'); },
     getStory(id) { return this.get(`/api/stories/${id}`); },
-    getStoryFull(id) { return this.get(`/api/stories/${id}/full`); },
+
+    /**
+     * What it takes to read a story that is not simply public: the token of its
+     * share link, its password, or both. Kept per story for the visit, so the
+     * requests that follow the first one (contributions) carry them too.
+     */
+    _storyKeys: {},
+    setStoryKeys(id, keys) { this._storyKeys[id] = { ...(this._storyKeys[id] || {}), ...keys }; },
+    _storyAccess(id) {
+        const keys = this._storyKeys[id] || {};
+        return {
+            query: keys.share ? `?share=${encodeURIComponent(keys.share)}` : '',
+            headers: keys.password ? { 'X-Story-Password': keys.password } : {},
+        };
+    },
+    getStoryFull(id) {
+        const access = this._storyAccess(id);
+        return this._fetch(`/api/stories/${id}/full${access.query}`, { headers: access.headers });
+    },
+    getStoryEmbed(id) {
+        return this._fetch(`/api/stories/${id}/embed`, { headers: this._storyAccess(id).headers });
+    },
+    /** Set a story's password, or remove it with null. Owner only. */
+    setStoryPassword(id, password) { return this.put(`/api/stories/${id}/password`, { password }); },
     getSharedStory(token) { return this.get(`/api/stories/shared/${token}`); },
     createStory(data) { return this.post('/api/stories/', data); },
     updateStory(id, data) { return this.put(`/api/stories/${id}`, data); },
@@ -260,7 +285,10 @@ const Api = {
     getCapabilities(url, service) { return this.get(`/api/wfs-proxy/capabilities?url=${encodeURIComponent(url)}&service=${service}`); },
 
     // ── Contributions (Participatory Maps) ──
-    listContributions(storyId) { return this.get(`/api/contributions/story/${storyId}`); },
+    listContributions(storyId) {
+        const access = this._storyAccess(storyId);
+        return this._fetch(`/api/contributions/story/${storyId}${access.query}`, { headers: access.headers });
+    },
     listAllContributions(storyId, status) {
         let url = `/api/contributions/story/${storyId}/all`;
         if (status) url += `?status=${status}`;
@@ -274,7 +302,8 @@ const Api = {
         if (data.description) fd.append('description', data.description);
         if (data.category) fd.append('category', data.category);
         if (file) fd.append('file', file);
-        return this._fetch(`/api/contributions/story/${storyId}`, { method: 'POST', body: fd });
+        const access = this._storyAccess(storyId);
+        return this._fetch(`/api/contributions/story/${storyId}${access.query}`, { method: 'POST', body: fd, headers: access.headers });
     },
     moderateContribution(id, status, adminNote) {
         return this.put(`/api/contributions/${id}/status`, { status, admin_note: adminNote });

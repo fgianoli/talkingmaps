@@ -44,16 +44,16 @@ check('raw filename no longer joined into the path',
     !upload3d.includes('original_filename = file.filename'));
 
 console.log('\n2. stories: /full and /{id} were unauthenticated');
-check('a read guard exists', stories.includes('async def _can_read_story('));
-check('/full checks it', body(stories, 'get_story_full').includes('_can_read_story'));
-check('/{story_id} checks it', body(stories, 'get_story').includes('_can_read_story'));
+check('a read guard exists', stories.includes('async def _authorize_read('));
+check('/full checks it', body(stories, 'get_story_full').includes('_authorize_read'));
+check('/{story_id} checks it', body(stories, 'get_story').includes('_authorize_read'));
 check('both take the optional-auth dependency',
     body(stories, 'get_story_full').includes('get_current_user_optional') &&
     body(stories, 'get_story').includes('get_current_user_optional'));
 check('anonymous callers are still served public stories',
     /status.*==.*"published".*\n?.*visibility.*in \("public", "unlisted"\)/s.test(stories));
 check('failure answers 404, not 403',
-    /_can_read_story\(db, dict\(story\), user\):\s*\n\s*raise HTTPException\(status_code=404/.test(stories));
+    /if not \(listed or shared\):\s*\n\s*raise HTTPException\(status_code=404/.test(stories));
 
 console.log('\n3. stories: restore_version wiped slides with no ownership check');
 check('ownership is checked', body(stories, 'restore_version').includes('_check_story_access'));
@@ -125,7 +125,8 @@ check('compile is no longer anonymous', body(symb, 'recompile_symbology').includ
 console.log('\n14. media: story_id replaced the owner filter');
 check('both filters are combined', media.includes('" AND ".join(clauses)'));
 check('owner filter is no longer in an elif', !/elif user\["role"\] != "admin":/.test(media));
-check('upload extension is sanitised', media.includes('safe_extension(file.filename)'));
+check('upload extension follows the checked type, not the filename', media.includes('ext = _EXT_BY_TYPE[file.content_type]') && !media.includes('safe_extension(file.filename)'));
+check('content is checked against the declared type', media.includes('_check_content(file.content_type, content)'));
 
 console.log('\n15. users: dead password stub');
 check('the stub is gone', !users.includes('@router.put("/{user_id}/password")'));

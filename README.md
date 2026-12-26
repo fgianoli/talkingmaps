@@ -20,8 +20,11 @@ Pensato per giornalisti, ricercatori, studenti e chiunque voglia raccontare stor
 - **Gestione layer** – Catalogo layer riutilizzabili, upload GeoJSON, WMS proxy per servizi esterni
 - **Simbologia avanzata** – Simple, graduated, categorized, rule-based, heatmap, cluster, icon, label
 - **Import dati CKAN** – Cerca nel catalogo di un portale open data e importa una risorsa come layer, direttamente dall'editor. GeoJSON e WMS entrano così come sono, per i CSV si scelgono le colonne delle coordinate
-- **Gestione utenti** – Ruoli admin/editor/viewer, autenticazione JWT
-- **Condivisione** – Storie pubbliche, link di condivisione, embed
+- **Gestione utenti** – Ruoli admin/editor/viewer, autenticazione JWT, registrazione aperta, su invito o chiusa con ruolo iniziale configurabile
+- **Condivisione** – Storie pubbliche, link di condivisione, embed in altri siti con configuratore e siti autorizzati, link con anteprima per i social (`/s/ID`)
+- **Pubblicazione e accesso** – Password sulla singola storia, pubblicazione e ritiro programmati
+- **Storie multilingua** – Traduzioni di storia e slide con selettore nel viewer, compilabili con l'assistente AI
+- **Pacchetto statico** – Esporta una storia come zip (HTML, JS e dati) da pubblicare su qualunque hosting senza backend, con le librerie incluse a scelta
 - **Assistente AI** – Genera testi, traduzioni, grafici e immagini con OpenAI (GPT/DALL-E), Anthropic (Claude), Google (Gemini). Chiavi API criptate per utente
 - **Storymap di esempio** – Otto storie dimostrative pubbliche create all'avvio con `SEED_DEMO_STORIES=true`, costruite su dati veri: tour cinematico, numeri chiave e confronto prima/dopo su immagini satellitari NASA del lago d'Aral, riproduzione temporale della sequenza sismica 2016-17 (catalogo USGS), globo 3D delle Alpi, la pianta di Imola di Leonardo come immagine navigabile, hotspot nel testo, mappa partecipata e aree protette da un portale CKAN. Con `SEED_DEMO_STORIES=refresh` le demo già presenti vengono sostituite quando ne esiste una versione più recente
 - **Dockerizzato** – Deploy con un comando
@@ -207,6 +210,9 @@ al servizio `backend` e aprire **http://localhost:8000/docs**.
 | Storie | `POST /api/stories/` | Crea storia |
 | Storie | `GET /api/stories/{id}/full` | Storia completa con slide, layer, marker |
 | Storie | `POST /api/stories/{id}/duplicate` | Duplica storia |
+| Storie | `PUT /api/stories/{id}/password` | Imposta o rimuove la password della storia |
+| Storie | `GET /api/stories/{id}/preview` | Anteprima per i social (servita anche su `/s/{id}`) |
+| Auth | `GET /api/auth/registration` | Modalità di registrazione attiva |
 | Slide | `GET /api/slides/story/{id}` | Slide di una storia |
 | Slide | `PUT /api/slides/{id}` | Aggiorna slide (testo, mappa, layout) |
 | Layer | `POST /api/layers/upload-geojson` | Carica file GeoJSON |
@@ -261,7 +267,7 @@ Se preferisci un servizio cloud, puoi caricare i tuoi dati 3D su [Cesium Ion](ht
 
 ### Quota storage
 
-Ogni utente ha una quota di storage per i dati 3D (default: 500 MB, configurabile dall'admin). La barra di quota è visibile nella tab "Media & 3D".
+Ogni utente ha una quota di storage (default: 500 MB, configurabile dall'admin) che comprende dati 3D, media e layer caricati. La barra di quota è visibile nella tab "Media & 3D".
 
 ## Assistente AI
 

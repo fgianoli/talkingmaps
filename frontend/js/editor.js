@@ -137,6 +137,12 @@ const StoryEditor = {
                         <button class="btn btn-sm btn-outline-light" id="editor-embed-config" title="${t('editor.embed_config')}">
                             <i class="bi bi-code-slash"></i>
                         </button>
+                        <button class="btn btn-sm btn-outline-light" id="editor-publishing" title="${t('extras.publishing')}">
+                            <i class="bi bi-shield-lock"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-light" id="editor-translations" title="${t('extras.translations')}">
+                            <i class="bi bi-translate"></i>
+                        </button>
                         <button class="btn btn-sm btn-outline-light" id="editor-versions" title="${t('editor.versions')}">
                             <i class="bi bi-clock-history"></i>
                         </button>
@@ -335,6 +341,17 @@ const StoryEditor = {
                                 </button>
                             </div>
                         </div>
+                        <div class="mb-3">
+                            <label class="form-label"><i class="bi bi-file-earmark-zip"></i> ${t('editor.static_export')}</label>
+                            <small class="text-muted d-block mb-2">${t('editor.static_export_desc')}</small>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="share-static-vendor" checked>
+                                <label class="form-check-label small" for="share-static-vendor">${t('editor.static_export_vendor')}</label>
+                            </div>
+                            <button class="btn btn-outline-primary" id="share-static-export" onclick="StaticExport.download(${parseInt(this._storyId, 10)}, this, { vendor: document.getElementById('share-static-vendor').checked })">
+                                <i class="bi bi-download"></i> ${t('editor.static_export_btn')}
+                            </button>
+                        </div>
                         <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.share_note')}</small>
                     </div>
                     <div class="tab-pane fade" id="share-tab-collab">
@@ -457,7 +474,7 @@ const StoryEditor = {
                 </div>
             `).join('');
         } catch (err) {
-            listEl.innerHTML = `<div class="text-muted small">${err.message}</div>`;
+            listEl.innerHTML = `<div class="text-muted small">${App.escHtml(err.message)}</div>`;
         }
     },
 
@@ -502,7 +519,7 @@ const StoryEditor = {
                 versionsList += `
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <div>
-                            <strong>v${v.version_number}</strong> — ${App.escHtml(v.message || '')}
+                            <strong>v${App.escHtml(v.version_number)}</strong> — ${App.escHtml(v.message || '')}
                             <br><small class="text-muted">${date}</small>
                         </div>
                         <button class="btn btn-sm btn-outline-warning tm-restore-version" data-vid="${v.id}">
@@ -737,10 +754,10 @@ const StoryEditor = {
             return `${chapterHeader}
                 <div class="editor-slide-thumb ${idx === this._currentSlideIdx ? 'active' : ''}"
                      data-slide-idx="${idx}" data-slide-id="${slide.id}"
-                     style="border-left:3px solid ${stripColor}">
+                     style="border-left:3px solid ${App.escHtml(stripColor)}">
                     <div class="slide-number">${idx + 1}</div>
                     <div class="slide-info">
-                        <h4>${slide.title || I18n.t('editor.untitled')}</h4>
+                        <h4>${App.escHtml(slide.title || I18n.t('editor.untitled'))}</h4>
                         <div class="slide-meta">
                             <small><i class="bi bi-${icon}"></i> ${I18n.t('layout.' + (slide.layout || 'side-left'))}</small>
                             ${markerCount ? `<small title="${markerCount} marker"><i class="bi bi-geo-alt"></i>${markerCount}</small>` : ''}
@@ -889,7 +906,7 @@ const StoryEditor = {
                             <div class="editor-map-tools-sep" style="display:inline-block;width:1px;height:16px;background:rgba(255,255,255,0.2);margin:0 4px;vertical-align:middle"></div>
                             <button class="btn" onclick="StoryEditor._aiAssist()" title="${t('editor.ai_assist')}"><i class="bi bi-robot"></i></button>
                         </div>
-                        <div class="narrative-editor" id="prop-narrative" contenteditable="true">${slide.narrative || ''}</div>
+                        <div class="narrative-editor" id="prop-narrative" contenteditable="true">${App.sanitize(slide.narrative || '')}</div>
                     </div>
                     ` : ''}
                 </div>
@@ -1037,7 +1054,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.audio_upload')}</label>
                         <div class="input-group">
-                            <input type="text" class="form-control" id="prop-audio-url" value="${slide.audio_url || ''}" placeholder="URL audio" readonly>
+                            <input type="text" class="form-control" id="prop-audio-url" value="${App.escHtml(slide.audio_url || '')}" placeholder="URL audio" readonly>
                             <button class="btn btn-outline-light" onclick="StoryEditor._uploadAudio()">
                                 <i class="bi bi-upload"></i>
                             </button>
@@ -1045,7 +1062,7 @@ const StoryEditor = {
                     </div>
                     ${slide.audio_url ? `
                     <div class="prop-row">
-                        <audio controls src="${slide.audio_url}" style="width:100%;height:32px;margin-top:4px"></audio>
+                        <audio controls src="${App.escHtml(slide.audio_url)}" style="width:100%;height:32px;margin-top:4px"></audio>
                     </div>
                     <div class="prop-row">
                         <div class="form-check form-switch">
@@ -1135,7 +1152,7 @@ const StoryEditor = {
                             <option value="" ${!slide.basemap_id && !slide.map_config?.no_basemap ? 'selected' : ''}>${t('editor.basemap_default')}</option>
                             <option value="none" ${slide.map_config?.no_basemap ? 'selected' : ''}>${t('editor.basemap_none')}</option>
                             ${(this._data?.basemaps || []).map(b => `
-                                <option value="${b.id}" ${slide.basemap_id == b.id ? 'selected' : ''}>${b.name}</option>
+                                <option value="${b.id}" ${slide.basemap_id == b.id ? 'selected' : ''}>${App.escHtml(b.name)}</option>
                             `).join('')}
                         </select>
                     </div>
@@ -1187,7 +1204,7 @@ const StoryEditor = {
                                     ${(l.layer_type === 'geojson' || l.layer_type === 'wfs') && l.source_config?.url ? `<button class="btn btn-sm" onclick="StoryEditor._configAutoRefresh(${l.layer_id})" title="${t('editor.auto_refresh')}">
                                         <i class="bi bi-arrow-repeat" style="font-size:12px"></i>
                                     </button>` : ''}
-                                    <small class="text-muted">${l.layer_type}</small>
+                                    <small class="text-muted">${App.escHtml(l.layer_type)}</small>
                                 </div>
                             `;
                         }).join('') || `<small class="text-muted">${t('editor.no_layers')}</small>`}
@@ -1226,7 +1243,7 @@ const StoryEditor = {
                         <label>${t('editor.compare_basemap')}</label>
                         <select class="form-select" id="prop-compare-basemap">
                             ${(this._data?.basemaps || []).map((b, i) => `
-                                <option value="${b.id}" ${(slide.style_overrides?.compare?.basemap_id == b.id) ? 'selected' : ''}>${b.name}</option>
+                                <option value="${b.id}" ${(slide.style_overrides?.compare?.basemap_id == b.id) ? 'selected' : ''}>${App.escHtml(b.name)}</option>
                             `).join('')}
                         </select>
                     </div>
@@ -1275,16 +1292,16 @@ const StoryEditor = {
                         </div>
                         <div class="prop-row">
                             <label>${t('editor.timeline_field')}</label>
-                            <input type="text" class="form-control" id="prop-timeline-field" value="${slide.map_config?.timeline?.date_field || ''}" placeholder="date, timestamp, year...">
+                            <input type="text" class="form-control" id="prop-timeline-field" value="${App.escHtml(slide.map_config?.timeline?.date_field || '')}" placeholder="date, timestamp, year...">
                         </div>
                         <div class="prop-row" style="display:flex;gap:8px">
                             <div style="flex:1">
                                 <label>${t('editor.timeline_start')}</label>
-                                <input type="text" class="form-control" id="prop-timeline-start" value="${slide.map_config?.timeline?.start || ''}" placeholder="2000">
+                                <input type="text" class="form-control" id="prop-timeline-start" value="${App.escHtml(slide.map_config?.timeline?.start || '')}" placeholder="2000">
                             </div>
                             <div style="flex:1">
                                 <label>${t('editor.timeline_end')}</label>
-                                <input type="text" class="form-control" id="prop-timeline-end" value="${slide.map_config?.timeline?.end || ''}" placeholder="2023">
+                                <input type="text" class="form-control" id="prop-timeline-end" value="${App.escHtml(slide.map_config?.timeline?.end || '')}" placeholder="2023">
                             </div>
                         </div>
                         <div class="prop-row">
@@ -1315,7 +1332,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.bg_media')}</label>
                         <div class="input-group">
-                            <input type="text" class="form-control" id="prop-bg-media" value="${slide.background_media || ''}" placeholder="URL media">
+                            <input type="text" class="form-control" id="prop-bg-media" value="${App.escHtml(slide.background_media || '')}" placeholder="URL media">
                             <button class="btn btn-outline-light" onclick="StoryEditor._pickMedia('prop-bg-media')">
                                 <i class="bi bi-folder2-open"></i>
                             </button>
@@ -1335,7 +1352,7 @@ const StoryEditor = {
                         <label class="form-label" style="font-size:12px">${t('editor.chart_config')}</label>
                         <textarea class="form-control" id="prop-chart-config" rows="4"
                             placeholder='{"type":"bar","labels":["A","B","C"],"data":[10,20,30]}'
-                            style="font-family:monospace;font-size:11px">${JSON.stringify(slide.style_overrides?.chart || '', null, 2) === '""' ? '' : JSON.stringify(slide.style_overrides?.chart || '', null, 2)}</textarea>
+                            style="font-family:monospace;font-size:11px">${App.escHtml(JSON.stringify(slide.style_overrides?.chart || '', null, 2) === '""' ? '' : JSON.stringify(slide.style_overrides?.chart || '', null, 2))}</textarea>
                         <small class="text-muted">${t('editor.chart_types')}</small>
                         <div class="d-flex gap-2 mt-2">
                             <button type="button" class="btn btn-sm btn-outline-primary" id="prop-chart-wizard">
@@ -1428,15 +1445,15 @@ const StoryEditor = {
                         ${(slide.style_overrides?.timelinejs?.events || []).map((evt, ei) => `
                             <div class="timelinejs-event-item" data-event-index="${ei}" style="border:1px solid var(--tm-border);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px">
                                 <div class="d-flex gap-2 mb-1">
-                                    <input type="date" class="form-control form-control-sm tljs-date" value="${evt.date || ''}" placeholder="${t('editor.timelinejs_date')}" style="font-size:11px">
+                                    <input type="date" class="form-control form-control-sm tljs-date" value="${App.escHtml(evt.date || '')}" placeholder="${t('editor.timelinejs_date')}" style="font-size:11px">
                                     <button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._removeTimelineJSEvent(${ei})" title="${t('editor.timelinejs_remove_event')}" style="padding:0 6px"><i class="bi bi-trash"></i></button>
                                 </div>
                                 <input type="text" class="form-control form-control-sm tljs-title mb-1" value="${App.escHtml(evt.title || '')}" placeholder="${t('editor.timelinejs_title')}" style="font-size:11px">
                                 <textarea class="form-control form-control-sm tljs-text mb-1" rows="2" placeholder="${t('editor.timelinejs_text')}" style="font-size:11px">${App.escHtml(evt.text || '')}</textarea>
                                 <input type="text" class="form-control form-control-sm tljs-media mb-1" value="${App.escHtml(evt.media_url || '')}" placeholder="${t('editor.timelinejs_media')}" style="font-size:11px">
                                 <div class="d-flex gap-2">
-                                    <input type="number" class="form-control form-control-sm tljs-lat" value="${evt.location?.lat || ''}" placeholder="${t('editor.timelinejs_lat')}" step="any" style="font-size:11px">
-                                    <input type="number" class="form-control form-control-sm tljs-lng" value="${evt.location?.lng || ''}" placeholder="${t('editor.timelinejs_lng')}" step="any" style="font-size:11px">
+                                    <input type="number" class="form-control form-control-sm tljs-lat" value="${App.escHtml(evt.location?.lat || '')}" placeholder="${t('editor.timelinejs_lat')}" step="any" style="font-size:11px">
+                                    <input type="number" class="form-control form-control-sm tljs-lng" value="${App.escHtml(evt.location?.lng || '')}" placeholder="${t('editor.timelinejs_lng')}" step="any" style="font-size:11px">
                                 </div>
                             </div>
                         `).join('')}
@@ -1453,7 +1470,7 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.potree_url')}</label>
                         <input type="text" class="form-control" id="prop-potree-url"
-                               value="${slide.style_overrides?.potree?.url || ''}"
+                               value="${App.escHtml(slide.style_overrides?.potree?.url || '')}"
                                placeholder="https://example.com/pointcloud/metadata.json">
                     </div>
                     ${slide.style_overrides?.potree?.url ? `
@@ -1466,14 +1483,14 @@ const StoryEditor = {
                         </select>
                     </div>
                     <div class="prop-row">
-                        <label>${t('editor.potree_point_size')} (${slide.style_overrides?.potree?.pointSize || 1})</label>
+                        <label>${t('editor.potree_point_size')} (${App.escHtml(slide.style_overrides?.potree?.pointSize || 1)})</label>
                         <input type="range" class="form-range" id="prop-potree-size" min="0.5" max="5" step="0.5"
-                               value="${slide.style_overrides?.potree?.pointSize || 1}">
+                               value="${App.escHtml(slide.style_overrides?.potree?.pointSize || 1)}">
                     </div>
                     <div class="prop-row">
                         <label>${t('editor.potree_height')}</label>
                         <input type="number" class="form-control" id="prop-potree-height" min="200" max="800" step="50"
-                               value="${slide.style_overrides?.potree?.height || 400}" style="width:100px">
+                               value="${App.escHtml(slide.style_overrides?.potree?.height || 400)}" style="width:100px">
                     </div>
                     ` : `
                     <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.potree_hint')}</small>
@@ -1487,13 +1504,13 @@ const StoryEditor = {
                     <div class="prop-row">
                         <label>${t('editor.tileset_url')}</label>
                         <input type="text" class="form-control" id="prop-tileset-url"
-                               value="${slide.style_overrides?.tileset3d?.url || ''}"
+                               value="${App.escHtml(slide.style_overrides?.tileset3d?.url || '')}"
                                placeholder="https://example.com/tileset.json">
                     </div>
                     <div class="prop-row">
                         <label>${t('editor.tileset_ion')}</label>
                         <input type="text" class="form-control" id="prop-tileset-ion"
-                               value="${slide.style_overrides?.tileset3d?.ionAssetId || ''}"
+                               value="${App.escHtml(slide.style_overrides?.tileset3d?.ionAssetId || '')}"
                                placeholder="Asset ID (es. 96188)">
                     </div>
                     <small class="text-muted"><i class="bi bi-info-circle"></i> ${t('editor.tileset_hint')}</small>
@@ -1808,9 +1825,9 @@ const StoryEditor = {
                     const result = await Api.uploadMedia(file, this._storyId);
                     let html;
                     if (isImage) {
-                        html = `<img src="${result.url}" alt="${App.escHtml(file.name)}" style="max-width:100%;border-radius:8px;margin:12px 0">`;
+                        html = `<img src="${App.escHtml(result.url)}" alt="${App.escHtml(file.name)}" style="max-width:100%;border-radius:8px;margin:12px 0">`;
                     } else {
-                        html = `<video src="${result.url}" controls style="max-width:100%;border-radius:8px;margin:12px 0"></video>`;
+                        html = `<video src="${App.escHtml(result.url)}" controls style="max-width:100%;border-radius:8px;margin:12px 0"></video>`;
                     }
                     if (range) {
                         const sel = window.getSelection();
@@ -2730,8 +2747,8 @@ const StoryEditor = {
         if (markers.length) {
             markers.forEach(m => {
                 const parsed = TmMap._parseIcon ? TmMap._parseIcon(m.icon) : { icon: 'geo-alt-fill' };
-                itemsHtml += `<div class="map-link-item" data-type="marker" data-id="${m.id}" data-lng="${m.lng}" data-lat="${m.lat}">
-                    <i class="bi bi-${parsed.icon}" style="color:${m.color || '#e74c3c'}"></i>
+                itemsHtml += `<div class="map-link-item" data-type="marker" data-id="${App.escHtml(m.id)}" data-lng="${App.escHtml(m.lng)}" data-lat="${App.escHtml(m.lat)}">
+                    <i class="bi bi-${String(parsed.icon || '').replace(/[^a-z0-9-]/gi, '')}" style="color:${App.escHtml(m.color || '#e74c3c')}"></i>
                     <span>${App.escHtml(m.title || 'Marker #' + m.id)}</span>
                 </div>`;
             });
@@ -2784,7 +2801,7 @@ const StoryEditor = {
         // Insert the link at cursor in narrative editor
         const sel = window.getSelection();
         const selectedText = sel?.toString() || result.type + ':' + result.id;
-        const link = `<a href="#" class="tm-map-link" data-tm-link="${result.type}:${result.id}" data-lng="${result.lng || ''}" data-lat="${result.lat || ''}" style="color:#4f6df5;text-decoration:underline;cursor:pointer">${App.escHtml(selectedText)}</a>`;
+        const link = `<a href="#" class="tm-map-link" data-tm-link="${App.escHtml(result.type)}:${result.id}" data-lng="${App.escHtml(result.lng || '')}" data-lat="${App.escHtml(result.lat || '')}" style="color:#4f6df5;text-decoration:underline;cursor:pointer">${App.escHtml(selectedText)}</a>`;
 
         const editor = document.getElementById('prop-narrative');
         if (editor) {
@@ -2843,45 +2860,45 @@ const StoryEditor = {
                     <!-- Polygon -->
                     <div class="col-6" id="sym-fill-section">
                         <label class="form-label">${t('editor.sym_fill_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-fill-color" value="${fillColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-fill-color" value="${App.escHtml(fillColor)}">
                     </div>
                     <div class="col-6" id="sym-fill-opacity-section">
                         <label class="form-label">${t('editor.sym_fill_opacity')}</label>
-                        <input type="range" class="form-range" id="sym-fill-opacity" min="0" max="1" step="0.05" value="${fillOpacity}">
+                        <input type="range" class="form-range" id="sym-fill-opacity" min="0" max="1" step="0.05" value="${App.escHtml(fillOpacity)}">
                     </div>
 
                     <!-- Line -->
                     <div class="col-6">
                         <label class="form-label">${t('editor.sym_stroke_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-line-color" value="${lineColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-line-color" value="${App.escHtml(lineColor)}">
                     </div>
                     <div class="col-6">
                         <label class="form-label">${t('editor.sym_stroke_width')}</label>
-                        <input type="number" class="form-control" id="sym-line-width" min="0.5" max="20" step="0.5" value="${lineWidth}">
+                        <input type="number" class="form-control" id="sym-line-width" min="0.5" max="20" step="0.5" value="${App.escHtml(lineWidth)}">
                     </div>
 
                     <!-- Circle (points) -->
                     <div class="col-4" id="sym-circle-section">
                         <label class="form-label">${t('editor.sym_point_color')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-color" value="${circleColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-color" value="${App.escHtml(circleColor)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.sym_point_radius')}</label>
-                        <input type="number" class="form-control" id="sym-circle-radius" min="2" max="30" value="${circleRadius}">
+                        <input type="number" class="form-control" id="sym-circle-radius" min="2" max="30" value="${App.escHtml(circleRadius)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.sym_point_stroke')}</label>
-                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-stroke" value="${circleStrokeColor}">
+                        <input type="color" class="form-control form-control-color w-100" id="sym-circle-stroke" value="${App.escHtml(circleStrokeColor)}">
                     </div>
 
                     <!-- Heatmap -->
                     <div class="col-4" id="sym-heatmap-section">
                         <label class="form-label">${t('editor.heatmap_radius')}</label>
-                        <input type="number" class="form-control" id="sym-heatmap-radius" min="1" max="100" value="${paint['heatmap-radius'] || 20}">
+                        <input type="number" class="form-control" id="sym-heatmap-radius" min="1" max="100" value="${App.escHtml(paint['heatmap-radius'] || 20)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.heatmap_intensity')}</label>
-                        <input type="number" class="form-control" id="sym-heatmap-intensity" min="0.1" max="10" step="0.1" value="${paint['heatmap-intensity'] || 1}">
+                        <input type="number" class="form-control" id="sym-heatmap-intensity" min="0.1" max="10" step="0.1" value="${App.escHtml(paint['heatmap-intensity'] || 1)}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.heatmap_weight')}</label>
@@ -3061,7 +3078,7 @@ const StoryEditor = {
                     <div class="col-4">
                         <label class="form-label">${t('editor.marker_color')}</label>
                         <input type="color" class="form-control form-control-color w-100" id="modal-marker-color"
-                               value="${marker.color || '#e74c3c'}">
+                               value="${App.escHtml(marker.color || '#e74c3c')}">
                     </div>
                 </div>
                 <div class="mb-3 mt-3">
@@ -3073,7 +3090,7 @@ const StoryEditor = {
                         <button class="btn" onclick="document.execCommand('insertImage', false, prompt('Image URL:'))" title="Image"><i class="bi bi-image"></i></button>
                     </div>
                     <div class="narrative-editor" id="modal-marker-content" contenteditable="true"
-                         style="min-height:100px">${marker.popup_content || ''}</div>
+                         style="min-height:100px">${App.sanitize(marker.popup_content || '')}</div>
                 </div>
                 <div class="row g-3">
                     <div class="col-4">
@@ -3103,7 +3120,7 @@ const StoryEditor = {
                                 </div>
                             `).join('')}
                         </div>
-                        <input type="hidden" id="modal-marker-icon" value="${marker.icon || 'geo-alt-fill'}">
+                        <input type="hidden" id="modal-marker-icon" value="${App.escHtml(marker.icon || 'geo-alt-fill')}">
                     </div>
                     <div class="col-4">
                         <label class="form-label">${t('editor.marker_size')}</label>
@@ -3332,6 +3349,8 @@ const StoryEditor = {
         document.getElementById('editor-wiki-osm-btn')?.addEventListener('click', () => this._showWikiOsmModal());
         document.getElementById('editor-share')?.addEventListener('click', () => this._showShareModal());
         document.getElementById('editor-embed-config')?.addEventListener('click', () => this._openEmbedConfigurator());
+        document.getElementById('editor-publishing')?.addEventListener('click', () => StoryExtras.openPublishing(this._story));
+        document.getElementById('editor-translations')?.addEventListener('click', () => StoryExtras.openTranslations(this._story, this._slides));
         document.getElementById('editor-versions')?.addEventListener('click', () => this._showVersionsModal());
 
         // Undo / Redo buttons
@@ -3455,7 +3474,7 @@ const StoryEditor = {
             resultsEl.innerHTML = data.map(item => {
                 const name = item.display_name.split(',')[0];
                 const detail = item.display_name.split(',').slice(1, 3).join(',');
-                return `<div class="editor-geocode-result" data-lat="${item.lat}" data-lon="${item.lon}" data-bbox="${item.boundingbox?.join(',')}">
+                return `<div class="editor-geocode-result" data-lat="${App.escHtml(item.lat)}" data-lon="${App.escHtml(item.lon)}" data-bbox="${App.escHtml(item.boundingbox?.join(','))}">
                     <span>${App.escHtml(name)}</span>
                     <small>${App.escHtml(detail)}</small>
                 </div>`;
@@ -3472,7 +3491,7 @@ const StoryEditor = {
                 });
             });
         } catch (err) {
-            resultsEl.innerHTML = `<div class="editor-geocode-result"><small>Error: ${err.message}</small></div>`;
+            resultsEl.innerHTML = `<div class="editor-geocode-result"><small>Error: ${App.escHtml(err.message)}</small></div>`;
         }
     },
 
@@ -3520,7 +3539,7 @@ const StoryEditor = {
                                 ${allLayers.map(l => `
                                     <div class="layer-card">
                                         <div class="d-flex justify-content-between align-items-start">
-                                            <div><h4>${App.escHtml(l.name)}</h4><span class="layer-type-badge">${l.layer_type}</span></div>
+                                            <div><h4>${App.escHtml(l.name)}</h4><span class="layer-type-badge">${App.escHtml(l.layer_type)}</span></div>
                                             <div>
                                                 ${storyLayerIds.includes(l.id)
                                                     ? `<button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._removeLayer(${l.id})"><i class="bi bi-dash"></i></button>`
@@ -3860,7 +3879,7 @@ const StoryEditor = {
                                 resultsDiv.style.display = 'none';
                             });
                         });
-                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`; }
+                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`; }
                 });
             },
         });
@@ -4144,7 +4163,7 @@ const StoryEditor = {
                                 resultsDiv.style.display = 'none';
                             });
                         });
-                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`; }
+                    } catch (err) { resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`; }
                 });
             },
         });
@@ -4226,7 +4245,7 @@ const StoryEditor = {
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div>
                                                 <h4>${App.escHtml(s.name)}</h4>
-                                                <span class="layer-type-badge">${s.service_type}</span>
+                                                <span class="layer-type-badge">${App.escHtml(s.service_type)}</span>
                                                 <small class="text-muted d-block mt-1" style="word-break:break-all">${App.escHtml(s.url)}</small>
                                                 ${s.description ? `<small class="text-muted">${App.escHtml(s.description)}</small>` : ''}
                                             </div>
@@ -4332,7 +4351,7 @@ const StoryEditor = {
                     serviceType, url, btn.dataset.layerName, btn.dataset.layerTitle));
             });
         } catch (err) {
-            resultsDiv.innerHTML = `<small class="text-danger">${err.message}</small>`;
+            resultsDiv.innerHTML = `<small class="text-danger">${App.escHtml(err.message)}</small>`;
         }
     },
 
@@ -4602,7 +4621,7 @@ const StoryEditor = {
             // Insert generated text into the narrative
             const narrativeEl = document.getElementById('prop-narrative');
             if (narrativeEl) {
-                narrativeEl.innerHTML += (narrativeEl.innerHTML ? '<br>' : '') + result;
+                narrativeEl.innerHTML += (narrativeEl.innerHTML ? '<br>' : '') + App.sanitize(result);
             }
         }
     },
@@ -4750,7 +4769,7 @@ const StoryEditor = {
                 try {
                     const data = await Api.wikiSearch(q);
                     this._renderWikiResults(container, data.articles);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
 
             document.getElementById('wiki-search-input')?.addEventListener('keydown', (e) => {
@@ -4764,7 +4783,7 @@ const StoryEditor = {
                     const c = TmMap.getState().center;
                     const data = await Api.wikiNearby(c.lat, c.lng);
                     this._renderWikiResults(container, data.articles);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
 
             document.getElementById('osm-search-btn')?.addEventListener('click', async () => {
@@ -4776,7 +4795,7 @@ const StoryEditor = {
                     const rad = document.getElementById('osm-radius')?.value || '1000';
                     const data = await Api.osmNearby(c.lat, c.lng, parseInt(rad), cat);
                     this._renderOsmResults(container, data.features);
-                } catch (e) { container.innerHTML = `<div class="text-danger">${e.message}</div>`; }
+                } catch (e) { container.innerHTML = `<div class="text-danger">${App.escHtml(e.message)}</div>`; }
             });
         }, 300);
 
@@ -4790,17 +4809,17 @@ const StoryEditor = {
         }
         container.innerHTML = articles.map(a => `
             <div class="wiki-result-item d-flex gap-3 p-2 border-bottom" style="cursor:pointer">
-                ${a.thumbnail ? `<img src="${a.thumbnail}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;flex-shrink:0">` : '<div style="width:60px;height:60px;background:var(--tm-surface);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-wikipedia" style="font-size:20px;opacity:.4"></i></div>'}
+                ${a.thumbnail ? `<img src="${App.escHtml(a.thumbnail)}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;flex-shrink:0">` : '<div style="width:60px;height:60px;background:var(--tm-surface);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-wikipedia" style="font-size:20px;opacity:.4"></i></div>'}
                 <div class="flex-grow-1">
                     <div class="d-flex justify-content-between align-items-start">
-                        <strong style="font-size:14px">${a.title}</strong>
+                        <strong style="font-size:14px">${App.escHtml(a.title)}</strong>
                         <div class="btn-group btn-group-sm">
-                            ${a.lat ? `<button class="btn btn-outline-primary btn-sm wiki-add-marker" data-lat="${a.lat}" data-lng="${a.lng}" data-title="${a.title.replace(/"/g, '&quot;')}" data-extract="${(a.extract || '').substring(0, 200).replace(/"/g, '&quot;')}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>` : ''}
-                            <button class="btn btn-outline-secondary btn-sm wiki-insert-text" data-title="${a.title.replace(/"/g, '&quot;')}" data-extract="${(a.extract || '').replace(/"/g, '&quot;')}" data-url="${a.url}" title="Inserisci nella narrativa"><i class="bi bi-file-text"></i></button>
-                            <a href="${a.url}" target="_blank" class="btn btn-outline-info btn-sm" title="Apri su Wikipedia"><i class="bi bi-box-arrow-up-right"></i></a>
+                            ${a.lat ? `<button class="btn btn-outline-primary btn-sm wiki-add-marker" data-lat="${App.escHtml(a.lat)}" data-lng="${App.escHtml(a.lng)}" data-title="${App.escHtml(a.title)}" data-extract="${App.escHtml((a.extract || '').substring(0, 200))}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>` : ''}
+                            <button class="btn btn-outline-secondary btn-sm wiki-insert-text" data-title="${App.escHtml(a.title)}" data-extract="${App.escHtml(a.extract || '')}" data-url="${App.escHtml(/^https?:\/\//i.test(a.url || '') ? a.url : '#')}" title="Inserisci nella narrativa"><i class="bi bi-file-text"></i></button>
+                            <a href="${App.escHtml(/^https?:\/\//i.test(a.url || '') ? a.url : '#')}" target="_blank" class="btn btn-outline-info btn-sm" title="Apri su Wikipedia"><i class="bi bi-box-arrow-up-right"></i></a>
                         </div>
                     </div>
-                    <small class="text-muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${a.extract || ''}</small>
+                    <small class="text-muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${App.escHtml(a.extract || '')}</small>
                     ${a.dist ? `<small class="text-info">${Math.round(a.dist)}m</small>` : ''}
                 </div>
             </div>
@@ -4833,14 +4852,14 @@ const StoryEditor = {
             return `
                 <div class="osm-result-item d-flex gap-3 p-2 border-bottom align-items-center">
                     <div class="flex-grow-1">
-                        <strong style="font-size:14px">${p.name}</strong>
-                        <small class="text-muted ms-2">${p.category}</small>
-                        ${p.address ? `<br><small class="text-muted">${p.address} ${p.housenumber}</small>` : ''}
+                        <strong style="font-size:14px">${App.escHtml(p.name || '')}</strong>
+                        <small class="text-muted ms-2">${App.escHtml(p.category || '')}</small>
+                        ${p.address ? `<br><small class="text-muted">${App.escHtml(p.address || '')} ${App.escHtml(p.housenumber || '')}</small>` : ''}
                     </div>
                     <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-primary btn-sm osm-add-marker" data-lat="${f.geometry.coordinates[1]}" data-lng="${f.geometry.coordinates[0]}" data-title="${p.name.replace(/"/g, '&quot;')}" data-category="${p.category}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>
-                        ${p.wikipedia ? `<a href="https://wikipedia.org/wiki/${p.wikipedia}" target="_blank" class="btn btn-outline-info btn-sm"><i class="bi bi-wikipedia"></i></a>` : ''}
-                        ${p.website ? `<a href="${p.website}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-globe2"></i></a>` : ''}
+                        <button class="btn btn-outline-primary btn-sm osm-add-marker" data-lat="${Number(f.geometry.coordinates[1])}" data-lng="${Number(f.geometry.coordinates[0])}" data-title="${App.escHtml(p.name || '')}" data-category="${App.escHtml(p.category || '')}" title="Aggiungi come marker"><i class="bi bi-geo-alt-fill"></i></button>
+                        ${p.wikipedia ? `<a href="https://wikipedia.org/wiki/${encodeURIComponent(p.wikipedia)}" target="_blank" class="btn btn-outline-info btn-sm"><i class="bi bi-wikipedia"></i></a>` : ''}
+                        ${p.website ? `<a href="${App.escHtml(/^https?:\/\//i.test(p.website || '') ? p.website : '#')}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-globe2"></i></a>` : ''}
                     </div>
                 </div>
             `;
@@ -4874,7 +4893,8 @@ const StoryEditor = {
     },
 
     _insertWikiTextInNarrative(title, extract, url) {
-        const html = `<h3>${title}</h3><p>${extract}</p><p><a href="${url}" target="_blank">Leggi su Wikipedia</a></p>`;
+        const safeUrl = /^https?:\/\//i.test(url || '') ? url : '#';
+        const html = `<h3>${App.escHtml(title)}</h3><p>${App.escHtml(extract)}</p><p><a href="${App.escHtml(safeUrl)}" target="_blank" rel="noopener">Leggi su Wikipedia</a></p>`;
         const editor = document.getElementById('prop-narrative');
         if (editor) {
             editor.innerHTML += html;
@@ -4906,11 +4926,11 @@ const StoryEditor = {
             const color = f.properties?.color || '#4f6df5';
             return `
                 <div class="drawn-feature-item" style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--tm-border);font-size:12px;cursor:pointer"
-                     onclick="StoryEditor._editDrawnFeature('${f.id}')">
-                    <i class="bi bi-${icon}" style="color:${color};font-size:16px;flex-shrink:0"></i>
+                     onclick="StoryEditor._editDrawnFeature('${String(f.id).replace(/[^A-Za-z0-9_-]/g, '')}')">
+                    <i class="bi bi-${icon}" style="color:${App.escHtml(color)};font-size:16px;flex-shrink:0"></i>
                     <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${App.escHtml(name)}</span>
                     <span style="color:var(--tm-text-muted);font-size:11px">${label}</span>
-                    <button class="btn btn-sm p-0" onclick="event.stopPropagation();StoryEditor._deleteDrawnFeature('${f.id}')" title="${t('action.delete')}" style="color:var(--tm-text-muted)">
+                    <button class="btn btn-sm p-0" onclick="event.stopPropagation();StoryEditor._deleteDrawnFeature('${String(f.id).replace(/[^A-Za-z0-9_-]/g, '')}')" title="${t('action.delete')}" style="color:var(--tm-text-muted)">
                         <i class="bi bi-trash" style="font-size:12px"></i>
                     </button>
                 </div>
@@ -4950,7 +4970,7 @@ const StoryEditor = {
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_color')}</label>
                         <input type="color" class="form-control form-control-color w-100" id="modal-drawn-color"
-                               value="${props.color || '#4f6df5'}">
+                               value="${App.escHtml(props.color || '#4f6df5')}">
                     </div>
                 </div>
                 <div class="mb-3 mt-3">
@@ -4962,20 +4982,20 @@ const StoryEditor = {
                         <button class="btn" onclick="document.execCommand('insertImage', false, prompt('Image URL:'))" title="Image"><i class="bi bi-image"></i></button>
                     </div>
                     <div class="narrative-editor" id="modal-drawn-content" contenteditable="true"
-                         style="min-height:80px">${props.popup_content || ''}</div>
+                         style="min-height:80px">${App.sanitize(props.popup_content || '')}</div>
                 </div>
                 <div class="row g-3">
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_stroke_width')}</label>
                         <input type="range" class="form-range" id="modal-drawn-stroke" min="1" max="10" step="1"
-                               value="${props.stroke_width || 3}">
-                        <small class="text-muted" id="modal-drawn-stroke-val">${props.stroke_width || 3}px</small>
+                               value="${App.escHtml(props.stroke_width || 3)}">
+                        <small class="text-muted" id="modal-drawn-stroke-val">${App.escHtml(props.stroke_width || 3)}px</small>
                     </div>
                     ${isPolygon ? `
                     <div class="col-4">
                         <label class="form-label">${t('editor.drawn_fill_opacity')}</label>
                         <input type="range" class="form-range" id="modal-drawn-fill-opacity" min="0" max="1" step="0.05"
-                               value="${props.fill_opacity ?? 0.2}">
+                               value="${App.escHtml(props.fill_opacity ?? 0.2)}">
                         <small class="text-muted" id="modal-drawn-fill-val">${((props.fill_opacity ?? 0.2) * 100).toFixed(0)}%</small>
                     </div>
                     ` : '<div class="col-4"></div>'}
@@ -5093,8 +5113,8 @@ const StoryEditor = {
             setTimeout(() => { if (progress) progress.style.display = 'none'; }, 2000);
         } catch (err) {
             if (bar) { bar.style.width = '100%'; bar.classList.add('bg-danger'); }
-            if (status) status.textContent = `${t('editor.upload3d_error')}: ${err.message}`;
-            App.toast(`${t('editor.upload3d_error')}: ${err.message}`, 'danger');
+            if (status) status.textContent = `${t('editor.upload3d_error')}: ${App.escHtml(err.message)}`;
+            App.toast(`${t('editor.upload3d_error')}: ${App.escHtml(err.message)}`, 'danger');
             setTimeout(() => {
                 if (progress) progress.style.display = 'none';
                 if (bar) bar.classList.remove('bg-danger');
@@ -5132,12 +5152,12 @@ const StoryEditor = {
                     <div class="asset3d-item" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--tm-border);font-size:12px">
                         <i class="bi bi-${categoryIcons[a.category] || 'file-earmark'}" style="font-size:18px;color:var(--tm-primary);flex-shrink:0"></i>
                         <div style="flex:1;min-width:0">
-                            <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${a.original_filename || a.name}">${a.name}</div>
-                            <div style="color:var(--tm-text-muted);font-size:11px">${a.category} · ${a.format} · ${a.file_size ? (a.file_size / 1024 / 1024).toFixed(1) + ' MB' : '—'}</div>
+                            <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${App.escHtml(a.original_filename || a.name)}">${App.escHtml(a.name)}</div>
+                            <div style="color:var(--tm-text-muted);font-size:11px">${App.escHtml(a.category)} · ${App.escHtml(a.format)} · ${a.file_size ? (a.file_size / 1024 / 1024).toFixed(1) + ' MB' : '—'}</div>
                         </div>
                         <div style="display:flex;gap:4px;flex-shrink:0">
                             ${a.serve_url ? `
-                                <button class="btn btn-sm btn-outline-primary" onclick="StoryEditor._use3DAsset('${a.viewer_type === 'potree' ? 'potree' : 'cesium'}','${a.serve_url}')" title="${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}">
+                                <button class="btn btn-sm btn-outline-primary" onclick="StoryEditor._use3DAsset('${a.viewer_type === 'potree' ? 'potree' : 'cesium'}','${App.escHtml(a.serve_url)}')" title="${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}">
                                     <i class="bi bi-${a.viewer_type === 'potree' ? 'cloud-fill' : 'badge-3d'}"></i> ${a.viewer_type === 'potree' ? t('editor.my3d_use_potree') : t('editor.my3d_use_tileset')}
                                 </button>` : ''}
                             <button class="btn btn-sm btn-outline-danger" onclick="StoryEditor._delete3DAsset('${a.asset_id}')" title="${t('editor.my3d_delete')}">
@@ -5163,7 +5183,7 @@ const StoryEditor = {
             }
         } catch (err) {
             container.innerHTML = `<div style="text-align:center;padding:10px;color:var(--tm-text-muted);font-size:12px">
-                <i class="bi bi-exclamation-triangle"></i> ${err.message}
+                <i class="bi bi-exclamation-triangle"></i> ${App.escHtml(err.message)}
             </div>`;
         }
     },
@@ -5269,7 +5289,7 @@ const StoryEditor = {
             const geomType = f.geometry?.type || '?';
             tableHtml += `<tr data-feature-idx="${idx}">
                 <td>${idx + 1}</td>
-                <td><small class="text-muted">${geomType}</small></td>
+                <td><small class="text-muted">${App.escHtml(geomType)}</small></td>
                 ${columns.map(c => `<td contenteditable="${editable}" data-prop="${App.escHtml(c)}">${App.escHtml(String(f.properties?.[c] ?? ''))}</td>`).join('')}
                 <td>${editable ? `<button class="btn btn-sm btn-outline-danger attr-delete-row" data-idx="${idx}" title="${t('editor.delete_row')}"><i class="bi bi-trash"></i></button>` : ''}</td>
             </tr>`;
@@ -5511,7 +5531,8 @@ const StoryEditor = {
                     if (hideToolbar) embedUrl += '&toolbar=false';
                     if (hideNav) embedUrl += '&nav=false';
 
-                    const code = `<iframe src="${embedUrl}" width="${width}" height="${height}" frameborder="0" allow="fullscreen" style="border:none;border-radius:8px"></iframe>`;
+                    const attr = v => String(v).replace(/[^0-9a-z%.]/gi, '');
+                    const code = `<iframe src="${embedUrl}" width="${attr(width)}" height="${attr(height)}" frameborder="0" allow="fullscreen" style="border:none;border-radius:8px"></iframe>`;
 
                     document.getElementById('embed-code-output').value = code;
 
@@ -5519,7 +5540,7 @@ const StoryEditor = {
                     const preview = document.getElementById('embed-preview-frame');
                     preview.innerHTML = `<div style="width:100%;height:120px;background:#0d1117;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#8b949e;">
                         <i class="bi bi-play-circle" style="font-size:24px;margin-bottom:4px"></i>
-                        <span>${width} x ${height}</span>
+                        <span>${App.escHtml(width)} x ${App.escHtml(height)}</span>
                         <span>${autoplay ? 'Autoplay' : ''} ${theme ? theme : ''} ${startSlide ? 'Slide ' + (parseInt(startSlide) + 1) : ''}</span>
                     </div>`;
                 };

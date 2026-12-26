@@ -158,5 +158,7 @@ async function req(method, path, { token, body, raw } = {}) {
     await req('DELETE', `/api/stories/${sid}`, { token });
 
     console.log('\n' + (failures ? failures + ' FAILURE(S)' : 'ALL RUNTIME CHECKS PASSED'));
-    process.exit(failures ? 1 : 0);
-})().catch(e => { console.error('THREW:', e.message); process.exit(1); });
+    // exitCode, not exit(): ending the process with connections still open
+    // crashes Node on Windows, after every check had passed
+    process.exitCode = failures ? 1 : 0;
+})().catch(e => { console.error('THREW:', e.message); process.exitCode = 1; });

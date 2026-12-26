@@ -87,7 +87,7 @@ const ChartWizard = {
                                 <div class="tab-pane fade" id="cwiz-tab-manual">
                                     <textarea class="form-control" id="cwiz-manual-json" rows="8"
                                         placeholder='{"type":"bar","labels":["A","B","C"],"data":[10,20,30]}'
-                                        style="font-family:monospace;font-size:12px">${this._data ? JSON.stringify(this._data, null, 2) : ''}</textarea>
+                                        style="font-family:monospace;font-size:12px">${App.escHtml(this._data ? JSON.stringify(this._data, null, 2) : '')}</textarea>
                                 </div>
                             </div>
 
@@ -241,11 +241,11 @@ const ChartWizard = {
         // Table preview
         const tableEl = document.getElementById('cwiz-table-preview');
         let tableHtml = '<table class="table table-sm table-bordered"><thead><tr>';
-        this._headers.forEach(h => tableHtml += `<th>${h}</th>`);
+        this._headers.forEach(h => tableHtml += `<th>${App.escHtml(h)}</th>`);
         tableHtml += '</tr></thead><tbody>';
         this._rows.slice(0, 8).forEach(row => {
             tableHtml += '<tr>';
-            row.forEach(v => tableHtml += `<td>${v}</td>`);
+            row.forEach(v => tableHtml += `<td>${App.escHtml(v)}</td>`);
             tableHtml += '</tr>';
         });
         if (this._rows.length > 8) tableHtml += `<tr><td colspan="${this._headers.length}" class="text-muted text-center">... +${this._rows.length - 8} rows</td></tr>`;
@@ -277,7 +277,7 @@ const ChartWizard = {
 
         // Label column selector
         const labelSel = document.getElementById('cwiz-label-col');
-        labelSel.innerHTML = this._headers.map((h, i) => `<option value="${i}">${h}</option>`).join('');
+        labelSel.innerHTML = this._headers.map((h, i) => `<option value="${i}">${App.escHtml(h)}</option>`).join('');
         labelSel.addEventListener('change', () => this._updatePreview());
 
         // Data columns (checkboxes)
@@ -288,7 +288,7 @@ const ChartWizard = {
                 <div class="form-check form-check-inline" style="font-size:12px">
                     <input class="form-check-input cwiz-data-check" type="checkbox" id="cwiz-dc-${i}" value="${i}"
                         ${i > 0 && isNumeric ? 'checked' : ''}>
-                    <label class="form-check-label" for="cwiz-dc-${i}">${h}</label>
+                    <label class="form-check-label" for="cwiz-dc-${i}">${App.escHtml(h)}</label>
                 </div>
             `;
         }).join('');

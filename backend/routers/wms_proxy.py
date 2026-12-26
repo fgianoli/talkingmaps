@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
-from core.safe_http import fetch_validated
+from core.safe_http import (
+    fetch_validated, is_public_host, proxied_image_type, PROXY_HEADERS, MAX_PROXY_BYTES,
+)
 from fastapi.responses import Response
 import httpx
 
@@ -60,12 +62,31 @@ async def _registered_wms_hosts(db: AsyncSession) -> set:
     return hosts
 
 
+def _image_response(resp) -> Response:
+    """Pass a map image through, and nothing else.
+
+    The remote content type used to be copied as it came. An editor could
+    register a "WMS" on a server of their own, and this route then served that
+    server's HTML — script included — from this site's address to anyone who
+    followed a link, signed in or not.
+    """
+    media_type = proxied_image_type(resp.headers.get("content-type"))
+    if media_type is None:
+        raise HTTPException(status_code=502, detail="Il server remoto non ha restituito un'immagine")
+    if len(resp.content) > MAX_PROXY_BYTES:
+        raise HTTPException(status_code=502, detail="Risposta del server remoto troppo grande")
+    return Response(
+        content=resp.content,
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=86400", **PROXY_HEADERS},
+    )
+
+
 @router.get("/tile")
 async def proxy_tile(
     url: str = Query(..., description="URL del servizio WMS/tile"),
     db: AsyncSession = Depends(get_db),
 ):
-    from routers.wfs_proxy import _is_private_host
 
     registered = None
 
@@ -74,7 +95,7 @@ async def proxy_tile(
         if _is_host_allowed(candidate):
             return True
         host = urlparse(candidate).hostname
-        if not host or urlparse(candidate).scheme not in ("http", "https") or _is_private_host(host):
+        if not host or urlparse(candidate).scheme not in ("http", "https") or not is_public_host(host):
             return False
         if registered is None:
             registered = await _registered_wms_hosts(db)
@@ -89,15 +110,7 @@ async def proxy_tile(
             resp = await fetch_validated(client, url, allowed)
             if resp.status_code != 200:
                 raise HTTPException(status_code=resp.status_code, detail="Errore dal server WMS")
-            content_type = resp.headers.get("content-type", "image/png")
-            return Response(
-                content=resp.content,
-                media_type=content_type,
-                headers={
-                    "Cache-Control": "public, max-age=86400",
-                    "Access-Control-Allow-Origin": "*",
-                },
-            )
+            return _image_response(resp)
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Timeout dal server WMS")
     except httpx.RequestError as e:
@@ -147,15 +160,7 @@ async def proxy_wms(
     try:
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
             resp = await fetch_validated(client, full_url, _is_host_allowed)
-            content_type = resp.headers.get("content-type", "image/png")
-            return Response(
-                content=resp.content,
-                media_type=content_type,
-                headers={
-                    "Cache-Control": "public, max-age=86400",
-                    "Access-Control-Allow-Origin": "*",
-                },
-            )
+            return _image_response(resp)
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Timeout dal server WMS")
     except httpx.RequestError as e:

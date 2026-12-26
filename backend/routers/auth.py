@@ -8,6 +8,11 @@ from core.database import get_db, get_system_db
 from core.config import settings
 from core.security import (
     verify_password, hash_password, create_token, revoke_token, get_current_user,
+    invalidate_user_tokens, get_redis,
+)
+from core.accounts import (
+    validate_password, validate_email, registration_policy, require_registration_allowed,
+    find_or_create_oauth_user,
 )
 
 router = APIRouter()
@@ -23,6 +28,7 @@ class RegisterRequest(BaseModel):
     email: str
     password: str
     display_name: Optional[str] = None
+    invite_code: Optional[str] = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -39,17 +45,69 @@ class GoogleLoginRequest(BaseModel):
     credential: str
 
 
+# Failed sign-ins allowed for one username before it has to wait. nginx limits
+# attempts per address, but an address is only as trustworthy as the proxy in
+# front that reports it; this limit does not depend on it.
+MAX_LOGIN_FAILURES = 15
+LOGIN_WINDOW_SECONDS = 15 * 60
+_login_failures: dict[str, tuple[int, float]] = {}  # fallback when Redis is away
+
+
+async def _login_failures_get(username: str) -> int:
+    import time
+    key = f"loginfail:{username.lower()}"
+    r = await get_redis()
+    if r:
+        try:
+            return int(await r.get(key) or 0)
+        except Exception:
+            pass
+    count, until = _login_failures.get(key, (0, 0.0))
+    return count if until > time.monotonic() else 0
+
+
+async def _login_failures_add(username: str) -> None:
+    import time
+    key = f"loginfail:{username.lower()}"
+    r = await get_redis()
+    if r:
+        try:
+            if await r.incr(key) == 1:
+                await r.expire(key, LOGIN_WINDOW_SECONDS)
+            return
+        except Exception:
+            pass
+    count, until = _login_failures.get(key, (0, 0.0))
+    now = time.monotonic()
+    _login_failures[key] = (count + 1, until) if until > now else (1, now + LOGIN_WINDOW_SECONDS)
+
+
+async def _login_failures_clear(username: str) -> None:
+    key = f"loginfail:{username.lower()}"
+    _login_failures.pop(key, None)
+    r = await get_redis()
+    if r:
+        try:
+            await r.delete(key)
+        except Exception:
+            pass
+
+
 @router.post("/login")
 async def login(req: LoginRequest, db: AsyncSession = Depends(get_system_db)):
+    if await _login_failures_get(req.username[:100]) >= MAX_LOGIN_FAILURES:
+        raise HTTPException(status_code=429, detail="Troppi tentativi falliti: riprova tra qualche minuto")
     result = await db.execute(
         text("SELECT id, username, password_hash, role, display_name, active FROM users WHERE username = :u"),
         {"u": req.username},
     )
     user = result.mappings().fetchone()
     if not user or not user["password_hash"] or not verify_password(req.password, user["password_hash"]):
+        await _login_failures_add(req.username[:100])
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not user["active"]:
         raise HTTPException(status_code=403, detail="Account disabled")
+    await _login_failures_clear(req.username[:100])
 
     token = create_token(user["id"], user["username"], user["role"])
     return {
@@ -64,40 +122,44 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_system_db)):
     }
 
 
+@router.get("/registration")
+async def registration_info(db: AsyncSession = Depends(get_system_db)):
+    """Whether the login screen should offer registration, and how. Public."""
+    policy = await registration_policy(db)
+    return {"mode": policy["mode"]}
+
+
 @router.post("/register")
 async def register(req: RegisterRequest, db: AsyncSession = Depends(get_system_db)):
     """Self-registration for new users."""
     import re
+    role = await require_registration_allowed(db, req.invite_code)
     # Validate username
     if not re.match(r'^[a-zA-Z0-9_]{3,50}$', req.username):
         raise HTTPException(status_code=400, detail="Username: solo lettere, numeri e underscore (3-50 caratteri)")
-    # Validate email
-    if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', req.email):
-        raise HTTPException(status_code=400, detail="Email non valida")
-    # Validate password
-    if len(req.password) < 6:
-        raise HTTPException(status_code=400, detail="La password deve avere almeno 6 caratteri")
+    req.email = validate_email(req.email)
+    validate_password(req.password)
 
     # Check uniqueness
     existing = await db.execute(
-        text("SELECT id FROM users WHERE username = :u OR email = :e"),
+        text("SELECT id FROM users WHERE username = :u OR lower(email) = lower(:e)"),
         {"u": req.username, "e": req.email},
     )
     if existing.fetchone():
         raise HTTPException(status_code=409, detail="Username o email già in uso")
 
-    display_name = req.display_name or req.username
+    display_name = (req.display_name or req.username)[:255]
     pw_hash = hash_password(req.password)
 
     result = await db.execute(
         text("""INSERT INTO users (username, password_hash, display_name, email, role)
-                VALUES (:u, :p, :d, :e, 'editor') RETURNING id"""),
-        {"u": req.username, "p": pw_hash, "d": display_name, "e": req.email},
+                VALUES (:u, :p, :d, :e, :r) RETURNING id"""),
+        {"u": req.username, "p": pw_hash, "d": display_name, "e": req.email, "r": role},
     )
     user_id = result.fetchone()[0]
     await db.commit()
 
-    token = create_token(user_id, req.username, "editor")
+    token = create_token(user_id, req.username, role)
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -105,7 +167,7 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_system_d
             "id": user_id,
             "username": req.username,
             "display_name": display_name,
-            "role": "editor",
+            "role": role,
         },
     }
 
@@ -133,56 +195,20 @@ async def google_login(req: GoogleLoginRequest, db: AsyncSession = Depends(get_s
     if not email:
         raise HTTPException(status_code=400, detail="Google account has no email")
 
-    # Check if user exists by email
-    result = await db.execute(
-        text("SELECT id, username, role, display_name, active FROM users WHERE email = :e"),
-        {"e": email},
+    user = await find_or_create_oauth_user(
+        db, email, name, "google", email_verified=bool(idinfo.get("email_verified"))
     )
-    user = result.mappings().fetchone()
-
-    if user:
-        # Existing user
-        if not user["active"]:
-            raise HTTPException(status_code=403, detail="Account disabled")
-        token = create_token(user["id"], user["username"], user["role"])
-        return {
-            "access_token": token,
-            "token_type": "bearer",
-            "user": {
-                "id": user["id"],
-                "username": user["username"],
-                "display_name": user["display_name"],
-                "role": user["role"],
-            },
-        }
-    else:
-        # Auto-create new user with 'editor' role
-        username = email.split("@")[0]
-        # Ensure unique username
-        existing = await db.execute(text("SELECT id FROM users WHERE username = :u"), {"u": username})
-        if existing.fetchone():
-            import uuid
-            username = f"{username}_{uuid.uuid4().hex[:4]}"
-
-        new_user = await db.execute(
-            text("""INSERT INTO users (username, password_hash, display_name, email, role)
-                    VALUES (:u, :p, :d, :e, 'editor') RETURNING id"""),
-            {"u": username, "p": "", "d": name, "e": email},
-        )
-        user_id = new_user.fetchone()[0]
-        await db.commit()
-
-        token = create_token(user_id, username, "editor")
-        return {
-            "access_token": token,
-            "token_type": "bearer",
-            "user": {
-                "id": user_id,
-                "username": username,
-                "display_name": name,
-                "role": "editor",
-            },
-        }
+    token = create_token(user["id"], user["username"], user["role"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "display_name": user["display_name"],
+            "role": user["role"],
+        },
+    }
 
 
 @router.get("/google/url")
@@ -227,10 +253,19 @@ async def change_password(req: ChangePasswordRequest, user: dict = Depends(get_c
         )
     if not verify_password(req.current_password, row[0]):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
+    validate_password(req.new_password)
     new_hash = hash_password(req.new_password)
     await db.execute(text("UPDATE users SET password_hash = :p, updated_at = NOW() WHERE id = :id"), {"p": new_hash, "id": user["id"]})
+    # Whoever else holds a session of this account loses it; the caller gets a
+    # fresh token in the answer so that they stay signed in.
+    await invalidate_user_tokens(db, user["id"])
     await db.commit()
-    return {"detail": "Password updated"}
+    await revoke_token(user["token"])
+    return {
+        "detail": "Password updated",
+        "access_token": create_token(user["id"], user["username"], user["role"]),
+        "token_type": "bearer",
+    }
 
 
 @router.put("/profile")
@@ -239,10 +274,20 @@ async def update_profile(req: ProfileUpdateRequest, user: dict = Depends(get_cur
     params = {"id": user["id"]}
     if req.display_name is not None:
         updates.append("display_name = :display_name")
-        params["display_name"] = req.display_name
+        params["display_name"] = req.display_name.strip()[:255]
     if req.email is not None:
+        # External sign-in finds the account by this address, so it has to be a
+        # real address and nobody else's: an unchecked one let a user claim the
+        # address of the account they wanted to be confused with.
+        email = validate_email(req.email)
+        taken = await db.execute(
+            text("SELECT 1 FROM users WHERE lower(email) = lower(:e) AND id <> :id"),
+            {"e": email, "id": user["id"]},
+        )
+        if taken.fetchone():
+            raise HTTPException(status_code=409, detail="Email già in uso")
         updates.append("email = :email")
-        params["email"] = req.email
+        params["email"] = email
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
     updates.append("updated_at = NOW()")

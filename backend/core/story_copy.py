@@ -85,11 +85,36 @@ async def insert_slide(db, story_id: int, slide: dict, position: int | None = No
     return result.fetchone()[0]
 
 
+_ICON_PART = re.compile(r"[a-z0-9-]{1,60}")
+_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}")
+MARKER_SIZES = ("small", "medium", "large")
+MARKER_SHAPES = ("circle", "square", "diamond")
+
+
+def clean_marker_icon(icon, size=None, shape=None) -> str:
+    """The "icon|size|shape" value stored for a marker, from untrusted parts.
+
+    The icon is a Bootstrap Icons name and ends up in a class attribute; the
+    column accepted any text, so it was also a way to put markup on the map of
+    whoever opened the story.
+    """
+    parts = str(icon or "").split("|")
+    name = parts[0] if _ICON_PART.fullmatch(parts[0] or "") else "geo-alt-fill"
+    size = size or (parts[1] if len(parts) > 1 else None)
+    shape = shape or (parts[2] if len(parts) > 2 else None)
+    return f"{name}|{size if size in MARKER_SIZES else 'medium'}|{shape if shape in MARKER_SHAPES else 'circle'}"
+
+
+def clean_color(color, default: str = "#e74c3c") -> str:
+    color = str(color or "")
+    return color if _COLOR.fullmatch(color) else default
+
+
 async def insert_markers(db, slide_id: int, markers: list) -> dict:
     """Insert a slide's markers. Returns {old id: new id} for those that carried one."""
     id_map = {}
     for marker in markers or []:
-        if marker.get("lng") is None or marker.get("lat") is None:
+        if not isinstance(marker, dict) or marker.get("lng") is None or marker.get("lat") is None:
             continue
         result = await db.execute(
             text(
@@ -103,8 +128,8 @@ async def insert_markers(db, slide_id: int, markers: list) -> dict:
                 "lat": float(marker["lat"]),
                 "title": marker.get("title") or "",
                 "popup": marker.get("popup_content") or "",
-                "icon": marker.get("icon") or "geo-alt-fill|medium|circle",
-                "color": marker.get("color") or "#e74c3c",
+                "icon": clean_marker_icon(marker.get("icon")),
+                "color": clean_color(marker.get("color")),
             },
         )
         new_id = result.fetchone()[0]

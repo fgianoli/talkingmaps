@@ -4,7 +4,8 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db, get_system_db
-from core.security import get_current_user, require_editor
+from core.security import get_current_user, get_current_user_optional, require_editor
+from core.quota import check_quota, add_usage, remove_upload
 from core.config import settings
 from core.safe_files import safe_extract
 from core.authz import require_story_access
@@ -40,7 +41,9 @@ async def list_layers(
     db: AsyncSession = Depends(get_db),
     system_db: AsyncSession = Depends(get_system_db),
 ):
-    if user["role"] in ("admin", "editor"):
+    # Only an administrator sees everything. An editor used to as well, which,
+    # with registration open, showed every private layer to anyone who signed up.
+    if user["role"] == "admin":
         result = await db.execute(text("SELECT l.* FROM layers l ORDER BY l.name"))
     else:
         result = await db.execute(text(
@@ -66,11 +69,49 @@ async def list_layers(
     return layers
 
 
+async def _can_use_layer(db: AsyncSession, layer: dict, user: dict | None, story_id: int | None = None) -> bool:
+    """Whether a caller may read a layer, or attach it to a story.
+
+    Public layers are for everyone. A private one is for its owner, for an
+    administrator, and for whoever can already see it at work: readers of a
+    published story that uses it, and the people working on such a story.
+    """
+    if layer.get("public"):
+        return True
+    if user and (user["role"] == "admin" or layer.get("owner_id") == user["id"]):
+        return True
+    rows = await db.execute(text(
+        """SELECT s.id, s.author_id, s.status, s.visibility
+           FROM story_layers sl JOIN stories s ON s.id = sl.story_id
+           WHERE sl.layer_id = :lid"""
+    ), {"lid": layer["id"]})
+    for sid, author_id, status, visibility in rows.fetchall():
+        if story_id is not None and sid == story_id:
+            return True
+        if status == "published" and visibility in ("public", "unlisted"):
+            return True
+        if user:
+            if author_id == user["id"]:
+                return True
+            collab = await db.execute(
+                text("SELECT 1 FROM story_collaborators WHERE story_id = :sid AND user_id = :uid"),
+                {"sid": sid, "uid": user["id"]},
+            )
+            if collab.fetchone():
+                return True
+    return False
+
+
 @router.get("/{layer_id}")
-async def get_layer(layer_id: int, db: AsyncSession = Depends(get_db)):
+async def get_layer(
+    layer_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: dict | None = Depends(get_current_user_optional),
+):
     result = await db.execute(text("SELECT * FROM layers WHERE id = :id"), {"id": layer_id})
     layer = result.mappings().fetchone()
-    if not layer:
+    # Same answer for "does not exist" and "not yours", so ids cannot be probed
+    if not layer or not await _can_use_layer(db, dict(layer), user):
         raise HTTPException(status_code=404, detail="Layer non trovato")
     return dict(layer)
 
@@ -130,15 +171,29 @@ async def update_layer(layer_id: int, req: LayerUpdate, user: dict = Depends(req
 
 
 @router.delete("/{layer_id}")
-async def delete_layer(layer_id: int, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
+async def delete_layer(
+    layer_id: int,
+    user: dict = Depends(require_editor),
+    db: AsyncSession = Depends(get_db),
+    system_db: AsyncSession = Depends(get_system_db),
+):
     # Ownership check
+    returning = "RETURNING id, owner_id, source_config->>'url'"
     if user["role"] != "admin":
-        result = await db.execute(text("DELETE FROM layers WHERE id = :id AND owner_id = :uid RETURNING id"), {"id": layer_id, "uid": user["id"]})
+        result = await db.execute(text(f"DELETE FROM layers WHERE id = :id AND owner_id = :uid {returning}"), {"id": layer_id, "uid": user["id"]})
     else:
-        result = await db.execute(text("DELETE FROM layers WHERE id = :id RETURNING id"), {"id": layer_id})
-    if not result.fetchone():
+        result = await db.execute(text(f"DELETE FROM layers WHERE id = :id {returning}"), {"id": layer_id})
+    row = result.fetchone()
+    if not row:
         raise HTTPException(status_code=404, detail="Layer non trovato o non autorizzato")
     await db.commit()
+    # The file behind an uploaded layer used to stay on disk for ever. It goes with
+    # the layer, unless another layer (an imported copy) still points at it.
+    url = row[2] or ""
+    if url.startswith("/uploads/layers/"):
+        others = await db.execute(text("SELECT 1 FROM layers WHERE source_config->>'url' = :u LIMIT 1"), {"u": url})
+        if not others.fetchone():
+            await add_usage(system_db, row[1], -remove_upload(url))
     return {"detail": "Layer eliminato"}
 
 
@@ -147,9 +202,10 @@ async def upload_geojson(
     file: UploadFile = File(...),
     user: dict = Depends(require_editor),
     db: AsyncSession = Depends(get_db),
+    system_db: AsyncSession = Depends(get_system_db),
 ):
     """Upload a GeoJSON, Shapefile (zip), or GeoPackage and create a layer."""
-    fname = file.filename.lower()
+    fname = (file.filename or "").lower()
     supported = (".geojson", ".json", ".zip", ".shp", ".gpkg")
     if not any(fname.endswith(ext) for ext in supported):
         raise HTTPException(status_code=400, detail="Formati supportati: GeoJSON, Shapefile (.zip), GeoPackage (.gpkg)")
@@ -171,10 +227,20 @@ async def upload_geojson(
         # Convert SHP/GPKG to GeoJSON using fiona
         geojson_data = await _convert_to_geojson(content, fname)
 
+    # Any JSON used to be accepted and stored; a list or a bare number then failed
+    # a few lines below with a server error, after the file had been written.
+    if not isinstance(geojson_data, dict) or geojson_data.get("type") not in ("FeatureCollection", "Feature"):
+        raise HTTPException(status_code=400, detail="Il file non è un GeoJSON (FeatureCollection o Feature)")
+    if geojson_data["type"] == "Feature":
+        geojson_data = {"type": "FeatureCollection", "features": [geojson_data]}
+    if not isinstance(geojson_data.get("features"), list):
+        raise HTTPException(status_code=400, detail="GeoJSON non valido: manca l'elenco delle feature")
+
     # Save as GeoJSON
     out_filename = f"{uuid.uuid4().hex}.geojson"
     filepath = os.path.join(settings.UPLOAD_DIR, "layers", out_filename)
     geojson_bytes = json.dumps(geojson_data).encode("utf-8")
+    await check_quota(system_db, user["id"], len(geojson_bytes))
     async with aiofiles.open(filepath, "wb") as f:
         await f.write(geojson_bytes)
 
@@ -192,7 +258,7 @@ async def upload_geojson(
             geom_type = "line"
 
     # Create layer record
-    name = file.filename.rsplit(".", 1)[0]
+    name = (file.filename or "layer").rsplit(".", 1)[0][:255]
     result = await db.execute(text(
         """INSERT INTO layers (name, layer_type, source_config, style_config, owner_id, public)
            VALUES (:name, 'geojson', CAST(:source AS jsonb), CAST(:style AS jsonb), :owner, FALSE)
@@ -205,6 +271,7 @@ async def upload_geojson(
     })
     layer_id = result.fetchone()[0]
     await db.commit()
+    await add_usage(system_db, user["id"], len(geojson_bytes))
     return {"id": layer_id, "name": name, "geometry_type": geom_type}
 
 
@@ -272,9 +339,11 @@ class StoryLayerAdd(BaseModel):
 @router.post("/story/{story_id}")
 async def add_layer_to_story(story_id: int, req: StoryLayerAdd, user: dict = Depends(require_editor), db: AsyncSession = Depends(get_db)):
     await require_story_access(db, story_id, user, require_role="editor")
-    # A layer deleted in another tab is a 404 for this request, not a server error
-    exists = await db.execute(text("SELECT 1 FROM layers WHERE id = :id"), {"id": req.layer_id})
-    if not exists.fetchone():
+    # A layer deleted in another tab is a 404 for this request, not a server error.
+    # So is somebody else's private layer: attaching it was a way to read it.
+    found = await db.execute(text("SELECT * FROM layers WHERE id = :id"), {"id": req.layer_id})
+    layer = found.mappings().fetchone()
+    if not layer or not await _can_use_layer(db, dict(layer), user, story_id=story_id):
         raise HTTPException(status_code=404, detail="Layer non trovato")
     result = await db.execute(text(
         """INSERT INTO story_layers (story_id, layer_id, position, visible, opacity)

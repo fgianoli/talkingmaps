@@ -17,6 +17,23 @@ async def list_settings(user: dict = Depends(get_current_user), db: AsyncSession
 async def update_setting(key: str, body: dict, user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_system_db)):
     if user["role"] != "admin":
         raise HTTPException(403, "Solo admin")
-    await db.execute(text("UPDATE system_settings SET value = :val, updated_at = NOW() WHERE key = :key"), {"key": key, "val": body.get("value", "")})
+    value = body.get("value", "")
+    if not isinstance(value, str):
+        value = "" if value is None else str(value)
+    value = value.strip()
+    allowed = {
+        "registration_mode": ("open", "invite", "closed"),
+        "registration_default_role": ("editor", "viewer"),
+    }
+    if key in allowed and value.lower() not in allowed[key]:
+        raise HTTPException(400, f"Valori ammessi: {', '.join(allowed[key])}")
+    if key in allowed:
+        value = value.lower()
+    result = await db.execute(
+        text("UPDATE system_settings SET value = :val, updated_at = NOW() WHERE key = :key RETURNING key"),
+        {"key": key, "val": value},
+    )
+    if not result.fetchone():
+        raise HTTPException(404, "Impostazione non trovata")
     await db.commit()
     return {"detail": "Impostazione aggiornata"}

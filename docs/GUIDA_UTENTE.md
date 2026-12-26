@@ -10,6 +10,10 @@
 
 Per esplorare le storie pubbliche senza login: click su **"Esplora le storie pubbliche"**.
 
+Se l'amministratore ha lasciato aperta la registrazione puoi creare un account da solo. La password deve avere almeno 8 caratteri. Se la registrazione è su invito ti serve il codice che ti ha dato l'amministratore.
+
+Dopo 15 tentativi di accesso falliti in 15 minuti l'account resta bloccato fino allo scadere dei 15 minuti. Quando cambi la password, le sessioni aperte su altri dispositivi vengono chiuse.
+
 ### 1.2 Dashboard
 
 Dopo il login vedrai la **Dashboard** con:
@@ -92,6 +96,8 @@ Per ogni slide puoi impostare una vista mappa diversa:
    - **Aggiungere un WMS** da un servizio esterno
    - Aggiungere/rimuovere layer dalla storia
 3. Per ogni slide puoi controllare la **visibilità** dei layer nel pannello proprietà
+
+Nel catalogo vedi i tuoi layer e quelli segnati come pubblici. Per far usare un tuo layer ad altri utenti segnalo come pubblico.
 
 ## 3. Grafici e Dashboard
 
@@ -191,13 +197,63 @@ Nell'editor, click **👁 Anteprima** per vedere la storia come la vedranno i le
 
 ### 6.4 Incorporare (Embed)
 
-Per incorporare una storia in un sito web:
+Per incorporare una storia in un altro sito:
+
+1. Editor → **Condividi** → **Configuratore embed**
+2. Scegli larghezza, altezza, slide iniziale, tema, autoplay e se nascondere barra strumenti o navigazione
+3. Click **Copia codice** e incolla il codice nella pagina del tuo sito
+
+Il codice generato ha questa forma:
 
 ```html
-<iframe src="http://tuo-server:8080?story=ID_STORIA"
+<iframe src="https://tuo-server/?embed=ID_STORIA&slide=2&nav=false"
         width="100%" height="600" frameborder="0"
         allow="fullscreen"></iframe>
 ```
+
+L'indirizzo deve usare il parametro `embed`. Gli altri indirizzi dell'applicazione non si lasciano caricare dentro un altro sito.
+
+| Parametro | Effetto |
+|---|---|
+| `slide` | Slide da cui partire (la prima è 0) |
+| `lang` | Lingua della storia, se esistono traduzioni (es. `en`) |
+| `autoplay=true` | Avanza da sola |
+| `nav=false` | Nasconde la navigazione |
+| `toolbar=false` | Nasconde la barra strumenti |
+| `theme` | Tema grafico |
+
+La storia deve essere pubblicata come pubblica o non in elenco. Per limitare i siti che possono incorporarla vedi 6.6.
+
+### 6.5 Link per i social
+
+Editor → **Pubblicazione e accesso** → **Link per i social**. L'indirizzo ha la forma `https://tuo-server/s/ID_STORIA`. Incollato su social e chat mostra titolo, descrizione e copertina della storia, poi porta chi clicca alla storia.
+
+L'anteprima funziona solo per le storie pubblicate come pubbliche o non in elenco.
+
+### 6.6 Password, programmazione e siti autorizzati
+
+Il pulsante **Pubblicazione e accesso** dell'editor raccoglie tre impostazioni.
+
+- **Password**. Chi apre la storia deve inserirla (minimo 4 caratteri). Tu e i collaboratori no. **Rimuovi** la toglie.
+- **Pubblicazione programmata**. Con **Pubblica il** la storia viene pubblicata da sola alla data indicata, con **Ritira il** torna bozza. Il controllo avviene ogni minuto. Lascia vuoto per non programmare nulla.
+- **Siti autorizzati a incorporare la storia**. Uno per riga, ad esempio `example.org` oppure `*.example.org`. Lascia vuoto per consentire qualsiasi sito.
+
+### 6.7 Traduzioni
+
+1. Editor → **Traduzioni** → **+ Aggiungi lingua**
+2. Traduci titolo e descrizione della storia e i testi di ogni slide
+3. I campi lasciati vuoti mostrano il testo originale
+4. **Traduci i campi vuoti con l'AI** li compila con l'assistente AI, se hai configurato una chiave. Controlla i testi prima di salvare
+
+Quando una storia ha più lingue, nel viewer compare un selettore. Il parametro `lang` nell'indirizzo apre direttamente una lingua (es. `?story=12&lang=en`).
+
+### 6.8 Pacchetto statico
+
+Editor → **Condividi** → **Pacchetto statico** → **Scarica pacchetto**. Ottieni uno zip con HTML, JS, dati e file caricati della storia, da pubblicare su qualunque spazio web senza server TalkingMaps. Basta scompattarlo in una cartella del sito. Il file `README.txt` dentro lo zip spiega i passi.
+
+Con l'opzione **Includi le librerie nel pacchetto** lo zip contiene anche le librerie, e non dipende più dai CDN. Restano comunque online i tasselli della mappa di base, il globo 3D di Cesium e il foglio di stile di TimelineJS, quindi il pacchetto non funziona senza connessione.
+
+Il pacchetto è una copia ferma al momento dell'esportazione. I contributi dei lettori restano quelli approvati fino a quel momento e non se ne possono aggiungere. La password della storia non protegge il pacchetto, perché i dati sono dentro lo zip.
 
 ## 7. Navigazione delle storie
 
@@ -233,3 +289,5 @@ Per incorporare una storia in un sito web:
 
 - Dimensione massima file: 50 MB (configurabile dall'amministratore)
 - Le immagini vengono ridimensionate automaticamente per le thumbnail (400px)
+- Il contenuto del file deve corrispondere al tipo dichiarato. Un file rinominato con un'altra estensione viene rifiutato
+- Media, layer GeoJSON e dati 3D contano tutti nella tua quota di spazio. Cancellando un file lo spazio torna disponibile. Se la quota è esaurita chiedi all'amministratore di aumentarla

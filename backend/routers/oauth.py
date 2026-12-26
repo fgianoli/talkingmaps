@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_system_db
 from core.config import settings
 from core.security import create_token
+from core.accounts import find_or_create_oauth_user
 
 router = APIRouter()
 
@@ -33,40 +34,11 @@ def _validate_redirect_uri(uri: str):
         raise HTTPException(status_code=400, detail=f"redirect_uri non consentito: {origin}")
 
 
-async def _find_or_create_user(db: AsyncSession, email: str, display_name: str, provider: str) -> dict:
-    """Find existing user by email or create a new one. Returns user dict for token creation."""
-    result = await db.execute(
-        text("SELECT id, username, role, display_name, active FROM users WHERE email = :e"),
-        {"e": email},
-    )
-    user = result.mappings().fetchone()
-
-    if user:
-        if not user["active"]:
-            raise HTTPException(status_code=403, detail="Account disabled")
-        # Update auth_provider if needed
-        await db.execute(
-            text("UPDATE users SET auth_provider = :p, updated_at = NOW() WHERE id = :id"),
-            {"p": provider, "id": user["id"]},
-        )
-        await db.commit()
-        return dict(user)
-
-    # Create new user
-    username = email.split("@")[0]
-    existing = await db.execute(text("SELECT id FROM users WHERE username = :u"), {"u": username})
-    if existing.fetchone():
-        username = f"{username}_{uuid.uuid4().hex[:4]}"
-
-    new_user = await db.execute(
-        text("""INSERT INTO users (username, password_hash, display_name, email, role, auth_provider)
-                VALUES (:u, '', :d, :e, 'editor', :p) RETURNING id"""),
-        {"u": username, "d": display_name, "e": email, "p": provider},
-    )
-    user_id = new_user.fetchone()[0]
-    await db.commit()
-
-    return {"id": user_id, "username": username, "role": "editor", "display_name": display_name}
+async def _find_or_create_user(
+    db: AsyncSession, email: str, display_name: str, provider: str, email_verified: bool = False
+) -> dict:
+    """See core.accounts.find_or_create_oauth_user for the rule and its reasons."""
+    return await find_or_create_oauth_user(db, email, display_name, provider, email_verified)
 
 
 def _make_login_response(user: dict) -> dict:
@@ -138,8 +110,11 @@ async def microsoft_login(req: OAuthCodeRequest, db: AsyncSession = Depends(get_
     if not email:
         raise HTTPException(400, "Microsoft account has no email")
 
-    display_name = ms_user.get("displayName", email.split("@")[0])
-    user = await _find_or_create_user(db, email, display_name, "microsoft")
+    display_name = ms_user.get("displayName") or email.split("@")[0]
+    # Graph does not say whether the address was ever verified: "mail" is a field
+    # the tenant's administrator fills in. It can open an account that was
+    # created through Microsoft, and no other.
+    user = await _find_or_create_user(db, email, display_name, "microsoft", email_verified=False)
     return _make_login_response(user)
 
 
@@ -193,24 +168,24 @@ async def github_login(req: OAuthCodeRequest, db: AsyncSession = Depends(get_sys
             raise HTTPException(401, "Failed to fetch GitHub user info")
         gh_user = user_resp.json()
 
-        # GitHub may not expose email publicly, fetch from /user/emails
-        email = gh_user.get("email")
-        if not email:
-            emails_resp = await client.get(
-                "https://api.github.com/user/emails",
-                headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
-            )
-            if emails_resp.status_code == 200:
-                for e in emails_resp.json():
-                    if e.get("primary") and e.get("verified"):
-                        email = e["email"]
-                        break
+        # Only /user/emails says which address is verified; the one on the public
+        # profile carries no such statement, so it is not used.
+        email = None
+        emails_resp = await client.get(
+            "https://api.github.com/user/emails",
+            headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+        )
+        if emails_resp.status_code == 200:
+            for e in emails_resp.json():
+                if e.get("primary") and e.get("verified"):
+                    email = e["email"]
+                    break
 
     if not email:
         raise HTTPException(400, "GitHub account has no verified email. Please make your email public on GitHub or add a verified email.")
 
     display_name = gh_user.get("name") or gh_user.get("login", "")
-    user = await _find_or_create_user(db, email, display_name, "github")
+    user = await _find_or_create_user(db, email, display_name, "github", email_verified=True)
     return _make_login_response(user)
 
 
@@ -254,7 +229,9 @@ async def google_login_code(req: OAuthCodeRequest, db: AsyncSession = Depends(ge
         raise HTTPException(400, "Account Google senza email")
 
     display_name = profile.get("name") or email.split("@")[0]
-    user = await _find_or_create_user(db, email, display_name, "google")
+    user = await _find_or_create_user(
+        db, email, display_name, "google", email_verified=bool(profile.get("email_verified"))
+    )
     return _make_login_response(user)
 
 
