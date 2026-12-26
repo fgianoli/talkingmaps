@@ -81,6 +81,25 @@ Per ogni slide puoi impostare una vista mappa diversa:
 3. La posizione (centro, zoom, rotazione, inclinazione) viene salvata
 4. Scegli il tipo di **animazione**: Volo (flyTo), Scorrevole (easeTo), Istantanea (jumpTo)
 
+Con **Inquadra per estensione** la slide non ricorda un centro e uno zoom ma l'area visibile in quel momento. Il viewer la adatta allo schermo del lettore e la tiene fuori dal riquadro del testo, così la stessa area si vede sia su un monitor largo sia su un telefono. Attiva l'opzione e poi cattura la vista.
+
+#### Confronto a tendina
+
+In **Confronto mappe** attiva il confronto e scegli che cosa mostrare sul lato destro.
+
+- **Solo la mappa di confronto**: il confronto è tra due mappe di base, come una satellitare e una stradale.
+- **Layer sul lato destro**: spunta uno o più layer immagine della storia (PMTiles, XYZ, WMTS, WMS, COG). Il lato sinistro mostra i layer attivi nella slide, il destro quelli spuntati. È il modo per confrontare due date o due prodotti sulla stessa area.
+
+Puoi dare un'etichetta a ciascun lato, per esempio le due date. La maniglia si trascina con il mouse o con il dito e si sposta anche con le frecce della tastiera.
+
+#### Legenda della slide
+
+Il viewer ricava la legenda dai layer vettoriali visibili. Un layer immagine non ha simboli da leggere, quindi per quelle slide la legenda si scrive a mano, nella sezione **Legenda della slide**.
+
+- **Automatica, dai layer** è il comportamento predefinito.
+- **Personalizzata** apre i campi. Le classi vanno una per riga, colore e testo, come `#1f4e63 Acqua permanente`. Con `-` davanti la classe è disegnata come linea, con `o` come punto. Per i dati continui indica i colori della scala in ordine e le tacche nella forma `testo@posizione`, con la posizione da 0 a 100, per esempio `27 °C@0, 29 °C@50, 31 °C@100`.
+- **Nessuna** toglie la legenda da quella slide.
+
 ### 2.7 Aggiungere marker
 
 1. Click l'icona **📍** nella toolbar mappa
@@ -94,6 +113,7 @@ Per ogni slide puoi impostare una vista mappa diversa:
 2. Si apre il pannello layer dove puoi:
    - **Caricare un GeoJSON** dal tuo computer
    - **Aggiungere un WMS** da un servizio esterno
+   - **Aggiungere PMTiles**, un archivio che contiene un'intera piramide di tile in un solo file. Basta l'indirizzo del file su un hosting statico che risponda alle richieste Range, senza tile server. Per un archivio di tile vettoriali indica anche il nome del layer al suo interno
    - Aggiungere/rimuovere layer dalla storia
 3. Per ogni slide puoi controllare la **visibilità** dei layer nel pannello proprietà
 
